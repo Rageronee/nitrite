@@ -1,0 +1,17 @@
+# Konfigurasi Validasi Berkelompok (PROVISIONAL — menunggu definisi kelompok resmi BRIN)
+strategy: group_kfold
+
+# Kolom identitas kelompok fisik (elektroda atau batch) untuk mencegah data leakage
+group_column: electrode_id
+
+n_splits: 5
+
+random_state: 42
+
+# Strategi cadangan jika jumlah kelompok < n_splits
+fallback_strategy: leave_one_group_out
+
+nested_cv:
+  enabled: true
+  inner_strategy: group_kfold
+  inner_n_splits: 3

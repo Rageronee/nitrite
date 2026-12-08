@@ -1,0 +1,15 @@
+# Konfigurasi Eksperimen Umum (PROVISIONAL — menunggu konfirmasi data BRIN)
+project_name: nitrit-cv-ml
+random_seed: 42
+target_column: concentration_uM
+target_unit: uM
+
+# Penanda status data
+data_status: synthetic_only_testing
+allow_synthetic_for_research_claims: false
+
+paths:
+  raw_dir: data/raw
+  interim_dir: data/interim
+  processed_dir: data/processed
+  reports_dir: reports

@@ -1,0 +1,21 @@
+# Konfigurasi Pra-pemrosesan Sinyal CV (PROVISIONAL — menunggu karakteristik data BRIN)
+resampling:
+  enabled: true
+  method: cubic_spline
+  n_points: 200
+  # Rentang potensial (V) akan dikonfirmasi dari data asli BRIN; null = infer dari data training
+  potential_min_v: null
+  potential_max_v: null
+
+baseline_correction:
+  # Faktor eksperimen: 'none' vs 'airpls'
+  method: none
+  airpls:
+    # Parameter default pybaselines.Baseline.airpls (terverifikasi pada pybaselines 1.2.1)
+    lam: 1000000.0
+    max_iter: 50
+    tol: 0.001
+
+scaling:
+  # WAJIB hanya di-fit pada training fold (di dalam sklearn Pipeline)
+  method: standard_scaler

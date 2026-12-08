@@ -1,0 +1,8 @@
+# Log Eksperimen (`experiment_log.md`)
+
+> Belum ada eksperimen pelatihan/evaluasi model pada data BRIN yang dijalankan.
+
+| Tanggal | Fase | Deskripsi | Status | Catatan |
+|---|---|---|---|---|
+| 2026-12-08 | PHASE 0 | Audit lingkungan lokal Windows 11, Python, `uv`, Git, RAM, disk | Selesai | Python 3.13 sistem; `uv` belum terpasang |
+| 2026-12-08 | PHASE 1 | Inisialisasi struktur proyek, `.venv` Python 3.12 via `uv`, konfigurasi awal, dan dokumentasi | Selesai | Python 3.12.16, `uv.lock` dibuat; API `pybaselines.Baseline.airpls` terverifikasi |

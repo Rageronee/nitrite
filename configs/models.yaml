@@ -1,0 +1,37 @@
+# Konfigurasi Model Regresi (CPU-only, tanpa deep learning)
+random_state: 42
+
+models:
+  baseline_single_peak:
+    enabled: true
+    type: linear_regression_single_feature
+    feature_name: peak_current_a
+
+  linear_regression_multifeature:
+    enabled: true
+    type: linear_regression
+
+  svr_rbf:
+    enabled: true
+    type: svr
+    kernel: rbf
+    param_grid:
+      C: [0.1, 1.0, 10.0, 100.0]
+      gamma: ["scale", "auto", 0.01, 0.1]
+      epsilon: [0.01, 0.1, 0.5]
+
+  random_forest:
+    enabled: true
+    type: random_forest_regressor
+    param_grid:
+      n_estimators: [100, 300]
+      max_depth: [null, 5, 10]
+      min_samples_leaf: [1, 2, 4]
+
+  extra_trees:
+    enabled: true
+    type: extra_trees_regressor
+    param_grid:
+      n_estimators: [100, 300]
+      max_depth: [null, 5, 10]
+      min_samples_leaf: [1, 2, 4]
