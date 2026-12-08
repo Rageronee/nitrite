@@ -6,3 +6,4 @@
 |---|---|---|---|---|
 | 2026-12-08 | PHASE 0 | Audit lingkungan lokal Windows 11, Python, `uv`, Git, RAM, disk | Selesai | Python 3.13 sistem; `uv` belum terpasang |
 | 2026-12-08 | PHASE 1 | Inisialisasi struktur proyek, `.venv` Python 3.12 via `uv`, konfigurasi awal, dan dokumentasi | Selesai | Python 3.12.16, `uv.lock` dibuat; API `pybaselines.Baseline.airpls` terverifikasi |
+| 2026-12-08 | PHASE 2 | Implementasi `io.py` (validasi skema) & `synth.py` (generator CV sintetis `SYNTHETIC / TEST ONLY`) | Selesai | Seluruh unit test (`test_io.py`, `test_synth.py`, `test_smoke.py`) dan `ruff` lulus |
