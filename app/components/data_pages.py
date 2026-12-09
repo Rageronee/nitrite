@@ -40,6 +40,7 @@ def render_overview_page() -> None:
 
     summary = st.session_state["dataset_summary"]
     results = st.session_state["cv_results"]
+    shap_exp = st.session_state["shap_explanation"]
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
@@ -67,16 +68,54 @@ def render_overview_page() -> None:
             "Validasi berkelompok bebas kebocoran",
         )
 
-    st.subheader("Cakupan Metodologis")
-    st.markdown(
-        '<div class="lab-card">'
-        "Pipeline menerapkan prinsip split first, fit later. Pemisahan partisi dilakukan "
-        "berdasarkan identitas kelompok fisik (elektroda atau batch) melalui Group K-Fold "
-        "atau Leave-One-Group-Out sebelum pra-pemrosesan grid potensial, penskalakan fitur, "
-        "maupun penyetelan hiperparameter."
-        "</div>",
-        unsafe_allow_html=True,
-    )
+    st.subheader("Status Alur Kerja Pipeline")
+    stages = [
+        ("1. Data Input", "Siap" if summary is not None else "Belum dimuat", summary is not None),
+        ("2. Preprocessing", "Terkonfigurasi", True),
+        ("3. Group Validation", f"{len(results)} model" if results else "Menunggu latih", bool(results)),
+        ("4. Evaluation", "Tersedia" if results else "Menunggu latih", bool(results)),
+        ("5. Explainability", "Selesai" if shap_exp is not None else "Opsional", shap_exp is not None),
+    ]
+    stage_html = '<div class="stage-grid">' + "".join(
+        f'<div class="stage-item {"stage-done" if ok else "stage-pending"}">'
+        f'<div class="stage-title">{title}</div>'
+        f'<div class="stage-status">{status}</div>'
+        f"</div>"
+        for title, status, ok in stages
+    ) + "</div>"
+    st.markdown(stage_html, unsafe_allow_html=True)
+
+    col_a, col_b = st.columns([1.2, 1.0], gap="large")
+    with col_a:
+        st.subheader("Spesifikasi Eksperimen Terdaftar")
+        spec_df = pd.DataFrame(
+            [
+                {"Komponen": "Baseline", "Konfigurasi": "Linear Regression 1-fitur (peak_current_a)"},
+                {"Komponen": "Model Pembanding", "Konfigurasi": "Linear Multivariat, SVR-RBF, Random Forest, Extra Trees"},
+                {"Komponen": "Pra-pemrosesan", "Konfigurasi": "Cubic Spline resampling + eksperimen baseline airPLS"},
+                {"Komponen": "Validasi", "Konfigurasi": "Group K-Fold / Leave-One-Group-Out + Nested CV"},
+                {"Komponen": "Interpretabilitas", "Konfigurasi": "SHAP + Permutation Test (kontrol negatif)"},
+            ]
+        )
+        st.dataframe(spec_df, use_container_width=True, hide_index=True)
+
+    with col_b:
+        st.subheader("Mulai Cepat Pengujian")
+        st.markdown(
+            '<div class="lab-card">'
+            "Sambil menunggu berkas eksperimen BRIN, Anda dapat memuat dataset uji sintetis "
+            "(berlabel SYNTHETIC / TEST ONLY) untuk mencoba seluruh halaman visualisasi, "
+            "preprocessing airPLS, pelatihan model, dan SHAP."
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        if st.button("Muat Dataset Uji Sintetis (5 Elektroda)", type="primary"):
+            synth_df = generate_synthetic_cv_dataset(SyntheticCVConfig(random_seed=42))
+            st.session_state["cv_dataframe"] = synth_df
+            st.session_state["dataset_summary"] = summarize_cv_dataframe(synth_df)
+            st.session_state["preprocessed_bundle"] = None
+            st.session_state["cv_results"] = []
+            st.rerun()
 
 
 def render_data_explorer_page() -> None:

@@ -5,20 +5,6 @@ from __future__ import annotations
 import matplotlib as mpl
 import streamlit as st
 
-PALETTE = {
-    "bg": "#F7F8FA",
-    "surface": "#FFFFFF",
-    "border": "#E2E6EC",
-    "ink": "#141B24",
-    "muted": "#5A6577",
-    "accent": "#1D4ED8",
-    "teal": "#0F766E",
-    "amber": "#B45309",
-    "amber_bg": "#FEF3C7",
-    "amber_border": "#F59E0B",
-    "red": "#B91C1C",
-}
-
 
 def apply_scientific_theme() -> None:
     """Inject clean laboratory CSS and configure Matplotlib defaults."""
@@ -48,19 +34,16 @@ def apply_scientific_theme() -> None:
         <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 
-        html, body, [class*="css"] {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            color: #141B24;
-        }
         .stApp {
             background-color: #F7F8FA;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
         [data-testid="stSidebar"] {
             background-color: #FFFFFF;
             border-right: 1px solid #E2E6EC;
         }
         .block-container {
-            padding-top: 2rem;
+            padding-top: 1.75rem;
             padding-bottom: 3rem;
             max-width: 1180px;
         }
@@ -73,8 +56,8 @@ def apply_scientific_theme() -> None:
             background: #FFFFFF;
             border: 1px solid #E2E6EC;
             border-radius: 6px;
-            padding: 1.1rem 1.25rem;
-            margin-bottom: 1rem;
+            padding: 1.05rem 1.2rem;
+            margin-bottom: 0.9rem;
         }
         .lab-label {
             font-size: 0.72rem;
@@ -86,7 +69,7 @@ def apply_scientific_theme() -> None:
         }
         .lab-value {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 1.35rem;
+            font-size: 1.3rem;
             font-weight: 500;
             color: #141B24;
         }
@@ -94,6 +77,34 @@ def apply_scientific_theme() -> None:
             font-size: 0.8rem;
             color: #5A6577;
             margin-top: 0.2rem;
+        }
+        .stage-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 0.6rem;
+            margin: 0.75rem 0 1.25rem 0;
+        }
+        .stage-item {
+            background: #FFFFFF;
+            border: 1px solid #E2E6EC;
+            border-radius: 6px;
+            padding: 0.75rem 0.85rem;
+        }
+        .stage-done {
+            border-left: 3px solid #0F766E;
+        }
+        .stage-pending {
+            border-left: 3px solid #CBD5E1;
+        }
+        .stage-title {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #141B24;
+        }
+        .stage-status {
+            font-size: 0.72rem;
+            color: #5A6577;
+            margin-top: 0.15rem;
         }
         .origin-banner {
             border-radius: 6px;
@@ -135,7 +146,7 @@ def render_origin_banner(data_origin: str | None, n_curves: int = 0) -> None:
         st.markdown(
             '<div class="origin-banner origin-empty">'
             "<span>Dataset aktif: belum ada data dimuat. Data eksperimen BRIN belum tersedia.</span>"
-            "<span>Status: Menunggu Data</span>"
+            "<span>Menunggu Data</span>"
             "</div>",
             unsafe_allow_html=True,
         )
@@ -144,15 +155,15 @@ def render_origin_banner(data_origin: str | None, n_curves: int = 0) -> None:
             f'<div class="origin-banner origin-synthetic">'
             f"<span>Mode uji: <strong>{data_origin}</strong> ({n_curves} kurva). "
             "Hanya untuk verifikasi pipeline, bukan hasil penelitian.</span>"
-            f"<span>NON-RISET</span>"
-            f"</div>",
+            "<span>NON-RISET</span>"
+            "</div>",
             unsafe_allow_html=True,
         )
     else:
         st.markdown(
             f'<div class="origin-banner origin-brin">'
             f"<span>Dataset aktif: <strong>{data_origin}</strong> ({n_curves} kurva).</span>"
-            f"<span>DATA EKSPERIMEN</span>"
-            f"</div>",
+            "<span>DATA EKSPERIMEN</span>"
+            "</div>",
             unsafe_allow_html=True,
         )
