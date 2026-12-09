@@ -42,8 +42,13 @@ def apply_scientific_theme() -> None:
             background-color: #FFFFFF;
             border-right: 1px solid #E2E6EC;
         }
+        header[data-testid="stHeader"] {
+            background-color: rgba(247, 248, 250, 0.9);
+            backdrop-filter: blur(6px);
+            border-bottom: 1px solid #E2E6EC;
+        }
         .block-container {
-            padding-top: 1.75rem;
+            padding-top: 4.25rem;
             padding-bottom: 3rem;
             max-width: 1180px;
         }
