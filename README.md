@@ -28,7 +28,9 @@ Workspace_Project_Skripsi/
 ├── configs/                # Konfigurasi YAML (experiment, preprocessing, validation, models)
 ├── data/                   # raw/, interim/, processed/ (dikecualikan dari Git)
 ├── src/nitrit/             # io, synth, preprocess, features, splits, models, evaluate, explain
-├── app/                    # Purwarupa dashboard Streamlit 8 halaman
+├── api/                    # FastAPI REST wrapper + Dockerfile (HF Spaces, port 7860)
+├── web/                    # Next.js + TypeScript + Tailwind + Plotly Workbench (Vercel)
+├── app/                    # Purwarupa dashboard Streamlit 8 halaman (fallback lokal)
 ├── tests/                  # Suite unit test, AppTest, dan uji anti-kebocoran data
 ├── reports/                # figures/, tables/, experiments/ (dikecualikan dari Git)
 └── docs/                   # methodology.md, data_dictionary.md, assumptions.md, experiment_log.md
@@ -48,11 +50,31 @@ uv sync
 uv run pytest
 
 # 3. Jalankan pemeriksaan linter
-uv run ruff check src tests app
+uv run ruff check
 
-# 4. Jalankan purwarupa dashboard Streamlit
+# 4a. Jalankan Web UI modern (FastAPI + Next.js) di 2 terminal terpisah:
+uv run uvicorn api.main:app --host 0.0.0.0 --port 8000
+# Terminal 2:
+cd web; npm install; npm run dev
+
+# 4b. Atau jalankan purwarupa dashboard Streamlit (fallback ringan)
 uv run streamlit run app/main.py
 ```
+
+---
+
+## Panduan Deploy Gratis (Hugging Face Spaces + Vercel)
+
+1. **Backend FastAPI (`api/Dockerfile` -> Hugging Face Spaces CPU Basic, \$0):**
+   - Buat Space baru tipe **Docker** (CPU Basic: 2 vCPU, 16 GB RAM).
+   - Arahkan Dockerfile ke `api/Dockerfile` (berbasis `uv`, port `7860`).
+   - Opsional: set variable `ALLOWED_ORIGINS` ke URL Vercel produksi Anda (selain regex default `^https://.*\.vercel\.app$`).
+2. **Frontend Next.js (`web/` -> Vercel Hobby, \$0):**
+   - Import repositori GitHub di Vercel dan set **Root Directory** ke `web`.
+   - Tambahkan environment variable `NEXT_PUBLIC_API_BASE_URL` = URL Hugging Face Space Anda (contoh: `https://<user>-<space>.hf.space`).
+3. **Kerahasiaan Data BRIN (Wajib):**
+   - **Dilarang** menyimpan data eksperimen asli BRIN ke Git, image Docker, atau storage publik Hugging Face Spaces.
+   - Tier gratis HF Spaces + Vercel hanya untuk demonstrasi menggunakan `SYNTHETIC / TEST ONLY` atau unggahan sementara di memori sesi. Untuk pengolahan data asli BRIN, jalankan `api/` + `web/` secara lokal (`localhost`).
 
 ---
 
