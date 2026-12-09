@@ -1,18 +1,15 @@
 "use client";
 
 import {
-  Activity,
   ArrowRight,
   ChartLine,
-  Cpu,
-  Gauge,
   Play,
   ShieldCheck,
   Sparkles,
   Table2,
 } from "lucide-react";
-import type { Data } from "plotly.js-dist-min";
-import { useState } from "react";
+import type { Data, Layout } from "plotly.js-dist-min";
+import { useMemo, useState } from "react";
 import { PlotlyChart } from "@/components/PlotlyChart";
 import {
   ActionButton,
@@ -20,6 +17,7 @@ import {
   CardHeader,
   CheckToggle,
   Chip,
+  CustomSelect,
   EmptyPanel,
   ErrorNote,
   Field,
@@ -90,13 +88,12 @@ export function ModelStepView({
     return (
       <div>
         <PageHeader
-          icon={Cpu}
           title="Model"
-          description="Validasi dibagi per elektroda; scaler hanya dilatih di fold latih."
+          description="Validasi per elektroda; scaler hanya dilatih di fold latih."
         />
         <EmptyPanel
           title="Dataset belum dimuat"
-          description="Kembali ke langkah 1 untuk membuat atau mengunggah dataset terlebih dahulu."
+          description="Kembali ke langkah Data untuk membuat atau mengunggah dataset."
         />
       </div>
     );
@@ -148,44 +145,45 @@ export function ModelStepView({
   return (
     <div>
       <PageHeader
-        icon={Cpu}
         title="Model"
-        description="Validasi dibagi per elektroda; scaler dan tuning hanya dilatih di fold latih."
+        description="Validasi berbasis grup elektroda; scaler dan tuning hanya di-fit pada fold latih."
+        actions={
+          lastRun ? (
+            <ActionButton onClick={onNext} icon={ArrowRight} iconAfter>
+              Lihat Hasil
+            </ActionButton>
+          ) : undefined
+        }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
+      <div
+        className={`grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] ${
+          lastRun ? "lg:items-start" : "lg:items-stretch"
+        }`}
+      >
         <Card>
-          <CardHeader
-            icon={Cpu}
-            title="Konfigurasi model"
-            description="Seluruh parameter terlihat; tidak ada yang tersembunyi."
-          />
+          <CardHeader title="Konfigurasi model" />
 
           <FieldGroup title="Algoritma & validasi">
             <Field label="Algoritma">
-              <select
+              <CustomSelect
                 value={modelName}
-                onChange={(e) => setModelName(e.target.value as ModelName)}
-                className="wb-select"
-              >
-                {MODEL_OPTIONS.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(next) => setModelName(next)}
+                options={MODEL_OPTIONS}
+              />
             </Field>
             <Field label="Validasi">
-              <select
+              <CustomSelect
                 value={strategy}
-                onChange={(e) =>
-                  setStrategy(e.target.value as ValidationStrategy)
-                }
-                className="wb-select"
-              >
-                <option value="group_kfold">GroupKFold</option>
-                <option value="leave_one_group_out">Leave one group out</option>
-              </select>
+                onChange={(next) => setStrategy(next)}
+                options={[
+                  { value: "group_kfold", label: "GroupKFold" },
+                  {
+                    value: "leave_one_group_out",
+                    label: "Leave one group out",
+                  },
+                ]}
+              />
             </Field>
             <Field
               label="Jumlah split"
@@ -208,16 +206,15 @@ export function ModelStepView({
 
           <FieldGroup title="Sinyal & fitur">
             <Field label="Baseline">
-              <select
+              <CustomSelect
                 value={baselineMethod}
-                onChange={(e) =>
-                  setBaselineMethod(e.target.value as BaselineMethod)
-                }
-                className="wb-select font-mono"
-              >
-                <option value="none">none</option>
-                <option value="airpls">airPLS</option>
-              </select>
+                onChange={(next) => setBaselineMethod(next)}
+                options={[
+                  { value: "none", label: "none" },
+                  { value: "airpls", label: "airPLS" },
+                ]}
+                mono
+              />
             </Field>
             <Field
               label="Representasi fitur"
@@ -227,33 +224,33 @@ export function ModelStepView({
                   : "Otomatis mengikuti default tiap algoritma."
               }
             >
-              <select
+              <CustomSelect
                 value={
                   modelName === "baseline_single_peak"
                     ? "single_peak"
                     : featureRep
                 }
                 disabled={modelName === "baseline_single_peak"}
-                onChange={(e) =>
-                  setFeatureRep(e.target.value as FeatureRep | "auto")
-                }
-                className="wb-select font-mono disabled:opacity-60"
-              >
-                <option value="auto">Otomatis</option>
-                <option value="curve">curve</option>
-                <option value="peak">peak</option>
-                <option value="single_peak">single_peak</option>
-              </select>
+                onChange={(next) => setFeatureRep(next)}
+                options={[
+                  { value: "auto", label: "Otomatis" },
+                  { value: "curve", label: "curve" },
+                  { value: "peak", label: "peak" },
+                  { value: "single_peak", label: "single_peak" },
+                ]}
+                mono
+              />
             </Field>
             <Field label="Cabang">
-              <select
+              <CustomSelect
                 value={branch}
-                onChange={(e) => setBranch(e.target.value as BranchMode)}
-                className="wb-select font-mono"
-              >
-                <option value="forward">forward</option>
-                <option value="both">both</option>
-              </select>
+                onChange={(next) => setBranch(next)}
+                options={[
+                  { value: "forward", label: "forward" },
+                  { value: "both", label: "both" },
+                ]}
+                mono
+              />
             </Field>
             <Field label="Grid points">
               <input
@@ -293,32 +290,27 @@ export function ModelStepView({
         {lastRun ? (
           <Card>
             <CardHeader
-              icon={ShieldCheck}
               title="Hasil pelatihan terakhir"
               description={`${MODEL_LABELS[lastRun.model_name]} · ${lastRun.n_folds} fold · ${lastRun.n_features} fitur · ${lastRun.resolved_outer_strategy}`}
               actions={<Chip tone="ok">Selesai</Chip>}
             />
 
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <KpiCard
-                icon={Gauge}
                 label="RMSE"
                 value={lastRun.metrics.rmse.toFixed(2)}
                 unit="µM"
               />
               <KpiCard
-                icon={ChartLine}
                 label="MAE"
                 value={lastRun.metrics.mae.toFixed(2)}
                 unit="µM"
               />
               <KpiCard
-                icon={Activity}
                 label="R²"
                 value={lastRun.metrics.r2.toFixed(3)}
               />
               <KpiCard
-                icon={Gauge}
                 label="NRMSE"
                 value={(lastRun.metrics.nrmse * 100).toFixed(2)}
                 unit="%"
@@ -327,21 +319,16 @@ export function ModelStepView({
 
             {lastRun.is_synthetic && (
               <Note>
-                Angka ini berasal dari data sintetis dan hanya untuk uji alur
-                kerja, bukan klaim performa penelitian.
+                Angka ini berasal dari data sintetis — hanya untuk uji alur
+                kerja, bukan klaim performa.
               </Note>
             )}
-
-            <div className="mt-4 flex justify-end">
-              <ActionButton onClick={onNext} icon={ArrowRight} iconAfter>
-                Lihat hasil
-              </ActionButton>
-            </div>
           </Card>
         ) : (
           <EmptyPanel
+            className="h-full"
             title="Belum ada model dilatih"
-            description="Pilih konfigurasi lalu klik Latih model. Metrik ringkas akan muncul di sini."
+            description="Atur parameter di panel kiri lalu klik Latih model."
           />
         )}
       </div>
@@ -382,89 +369,120 @@ export function ResultsStepView({
 
   const [error, setError] = useState<string | null>(null);
 
+  const accColor = theme === "dark" ? "#60a5fa" : "#1d4ed8";
+  const muteColor = theme === "dark" ? "#64748b" : "#94a3b8";
+
+  const scatterData: Data[] = useMemo(() => {
+    if (!activeRun) return [];
+    const residuals = activeRun.residuals;
+    const yTrue = residuals.map((r) => r.y_true);
+    const yPred = residuals.map((r) => r.y_pred);
+    const minVal = Math.min(...yTrue, ...yPred);
+    const maxVal = Math.max(...yTrue, ...yPred);
+    const lineLo = minVal === maxVal ? minVal - 1 : minVal;
+    const lineHi = minVal === maxVal ? maxVal + 1 : maxVal;
+
+    return [
+      {
+        type: "scatter",
+        mode: "markers",
+        name: "Prediksi out-of-fold",
+        x: yTrue,
+        y: yPred,
+        text: residuals.map(
+          (r) => `${r.curve_id} (${r.group}, fold ${r.fold})`
+        ),
+        marker: { color: accColor, size: 8, opacity: 0.85 },
+        hovertemplate:
+          "<b>%{text}</b><br>Aktual: %{x:.2f} µM<br>Prediksi: %{y:.2f} µM<extra></extra>",
+      },
+      {
+        type: "scatter",
+        mode: "lines",
+        name: "Ideal (y = x)",
+        x: [lineLo, lineHi],
+        y: [lineLo, lineHi],
+        line: { color: muteColor, width: 1.4, dash: "dash" },
+        hoverinfo: "skip",
+      },
+    ];
+  }, [activeRun, accColor, muteColor]);
+
+  const residualData: Data[] = useMemo(() => {
+    if (!activeRun) return [];
+    const residuals = activeRun.residuals;
+    const yTrue = residuals.map((r) => r.y_true);
+    const yPred = residuals.map((r) => r.y_pred);
+    const minVal = Math.min(...yTrue, ...yPred);
+    const maxVal = Math.max(...yTrue, ...yPred);
+    const lineLo = minVal === maxVal ? minVal - 1 : minVal;
+    const lineHi = minVal === maxVal ? maxVal + 1 : maxVal;
+
+    return [
+      {
+        type: "scatter",
+        mode: "markers",
+        name: "Residual",
+        x: yTrue,
+        y: residuals.map((r) => r.residual),
+        text: residuals.map(
+          (r) => `${r.curve_id} (${r.group}, fold ${r.fold})`
+        ),
+        marker: { color: accColor, size: 8, opacity: 0.85 },
+        hovertemplate:
+          "<b>%{text}</b><br>Aktual: %{x:.2f} µM<br>Residual: %{y:.2f} µM<extra></extra>",
+      },
+      {
+        type: "scatter",
+        mode: "lines",
+        name: "Nol",
+        x: [lineLo, lineHi],
+        y: [0, 0],
+        line: { color: muteColor, width: 1.2, dash: "dash" },
+        hoverinfo: "skip",
+      },
+    ];
+  }, [activeRun, accColor, muteColor]);
+
+  const scatterLayout: Partial<Layout> = useMemo(
+    () => ({
+      xaxis: { title: { text: "Aktual (µM)" } },
+      yaxis: { title: { text: "Prediksi (µM)" } },
+    }),
+    []
+  );
+
+  const residualLayout: Partial<Layout> = useMemo(
+    () => ({
+      xaxis: { title: { text: "Aktual (µM)" } },
+      yaxis: { title: { text: "Residual (µM)" } },
+    }),
+    []
+  );
+
   if (!activeRun || !dataset) {
     return (
       <div>
         <PageHeader
-          icon={ChartLine}
           title="Hasil"
-          description="Evaluasi, interpretabilitas, dan kontrol negatif dalam satu tempat."
+          description="Evaluasi, interpretabilitas SHAP, dan kontrol negatif."
         />
         <EmptyPanel
           title="Belum ada hasil"
-          description="Latih model terlebih dahulu pada langkah 3 (Model) untuk melihat evaluasi, SHAP, dan uji permutasi."
+          description="Latih model pada langkah Model untuk melihat evaluasi, SHAP, dan uji permutasi."
         />
       </div>
     );
   }
 
-  const accColor = theme === "dark" ? "#60a5fa" : "#1d4ed8";
-  const muteColor = theme === "dark" ? "#64748b" : "#94a3b8";
   const ci = activeRun.bootstrap_ci;
-
   const residuals = activeRun.residuals;
-  const yTrue = residuals.map((r) => r.y_true);
-  const yPred = residuals.map((r) => r.y_pred);
-  const minVal = Math.min(...yTrue, ...yPred);
-  const maxVal = Math.max(...yTrue, ...yPred);
-  const lineLo = minVal === maxVal ? minVal - 1 : minVal;
-  const lineHi = minVal === maxVal ? maxVal + 1 : maxVal;
 
   function ciRange(key: string, digits: number, scale = 1): string | null {
     const entry = ci?.[key];
     if (!entry) return null;
     return `${(entry[0] * scale).toFixed(digits)}–${(entry[1] * scale).toFixed(digits)}`;
   }
-
-  const scatterData: Data[] = [
-    {
-      type: "scatter",
-      mode: "markers",
-      name: "Prediksi out-of-fold",
-      x: yTrue,
-      y: yPred,
-      text: residuals.map(
-        (r) => `${r.curve_id} (${r.group}, fold ${r.fold})`
-      ),
-      marker: { color: accColor, size: 8, opacity: 0.85 },
-      hovertemplate:
-        "<b>%{text}</b><br>Aktual: %{x:.2f} µM<br>Prediksi: %{y:.2f} µM<extra></extra>",
-    },
-    {
-      type: "scatter",
-      mode: "lines",
-      name: "Ideal (y = x)",
-      x: [lineLo, lineHi],
-      y: [lineLo, lineHi],
-      line: { color: muteColor, width: 1.4, dash: "dash" },
-      hoverinfo: "skip",
-    },
-  ];
-
-  const residualData: Data[] = [
-    {
-      type: "scatter",
-      mode: "markers",
-      name: "Residual",
-      x: yTrue,
-      y: residuals.map((r) => r.residual),
-      text: residuals.map(
-        (r) => `${r.curve_id} (${r.group}, fold ${r.fold})`
-      ),
-      marker: { color: accColor, size: 8, opacity: 0.85 },
-      hovertemplate:
-        "<b>%{text}</b><br>Aktual: %{x:.2f} µM<br>Residual: %{y:.2f} µM<extra></extra>",
-    },
-    {
-      type: "scatter",
-      mode: "lines",
-      name: "Nol",
-      x: [lineLo, lineHi],
-      y: [0, 0],
-      line: { color: muteColor, width: 1.2, dash: "dash" },
-      hoverinfo: "skip",
-    },
-  ];
 
   async function handleRunShap() {
     if (!dataset) return;
@@ -533,12 +551,11 @@ export function ResultsStepView({
   return (
     <div>
       <PageHeader
-        icon={ChartLine}
         title="Hasil"
         description={
           activeRun.is_synthetic
-            ? "Semua angka dari data sintetis. Hanya untuk uji alur kerja."
-            : `Hasil evaluasi pada data ${activeRun.data_origin} (sesi memori aktif).`
+            ? `${MODEL_LABELS[activeRun.model_name]} · Data sintetis (uji alur kerja)`
+            : `${MODEL_LABELS[activeRun.model_name]} · Data ${activeRun.data_origin}`
         }
       />
 
@@ -557,99 +574,74 @@ export function ResultsStepView({
       <ErrorNote message={error} />
 
       {resTab === "eval" && (
-        <div>
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <KpiCard
-              icon={Gauge}
               label="RMSE"
               value={activeRun.metrics.rmse.toFixed(2)}
               unit="µM"
-              sub={
-                rmseCi
-                  ? `CI 95%: ${rmseCi} µM`
-                  : "CI bootstrap tidak tersedia"
-              }
+              sub={rmseCi ? `CI 95%: ${rmseCi} µM` : "CI tidak tersedia"}
             />
             <KpiCard
-              icon={ChartLine}
               label="MAE"
               value={activeRun.metrics.mae.toFixed(2)}
               unit="µM"
-              sub={
-                maeCi ? `CI 95%: ${maeCi} µM` : "CI bootstrap tidak tersedia"
-              }
+              sub={maeCi ? `CI 95%: ${maeCi} µM` : "CI tidak tersedia"}
             />
             <KpiCard
-              icon={Activity}
               label="R²"
               value={activeRun.metrics.r2.toFixed(3)}
-              sub={r2Ci ? `CI 95%: ${r2Ci}` : "CI bootstrap tidak tersedia"}
+              sub={r2Ci ? `CI 95%: ${r2Ci}` : "CI tidak tersedia"}
             />
             <KpiCard
-              icon={Gauge}
               label="NRMSE"
               value={(activeRun.metrics.nrmse * 100).toFixed(2)}
               unit="%"
-              sub={
-                nrmseCi
-                  ? `CI 95%: ${nrmseCi}%`
-                  : "CI bootstrap tidak tersedia"
-              }
+              sub={nrmseCi ? `CI 95%: ${nrmseCi}%` : "CI tidak tersedia"}
             />
           </div>
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader
-                icon={ChartLine}
                 title="Aktual vs Prediksi"
-                description="Prediksi out-of-fold; garis putus-putus menunjukkan ideal y = x."
+                description="Prediksi out-of-fold terhadap ideal y = x"
               />
               <PlotlyChart
                 data={scatterData}
                 height={320}
                 theme={theme}
-                layout={{
-                  margin: { l: 56, r: 16, t: 16, b: 48 },
-                  xaxis: { title: { text: "Aktual (µM)" } },
-                  yaxis: { title: { text: "Prediksi (µM)" } },
-                }}
+                layout={scatterLayout}
               />
             </Card>
             <Card>
               <CardHeader
-                icon={Activity}
                 title="Residual"
-                description="Selisih aktual − prediksi per kurva; garis putus-putus = nol."
+                description="Selisih aktual − prediksi terhadap garis nol"
               />
               <PlotlyChart
                 data={residualData}
                 height={320}
                 theme={theme}
-                layout={{
-                  margin: { l: 56, r: 16, t: 16, b: 48 },
-                  xaxis: { title: { text: "Aktual (µM)" } },
-                  yaxis: { title: { text: "Residual (µM)" } },
-                }}
+                layout={residualLayout}
               />
             </Card>
           </div>
 
-          <Card className="mt-4">
+          <Card>
             <CardHeader
-              icon={Table2}
               title="Residual per kurva"
-              description={`${residuals.length} kurva · grup validasi ${activeRun.resolved_outer_strategy}`}
+              description={`${residuals.length} kurva · ${activeRun.resolved_outer_strategy}`}
             />
             <TableShell maxHeightClass="max-h-72" minWidthClass="min-w-[600px]">
               <thead>
                 <tr>
                   <th>Kurva</th>
                   <th>Grup</th>
-                  <th>Fold</th>
-                  <th>Aktual</th>
-                  <th>Prediksi</th>
-                  <th>Residual</th>
+                  <th className="num">Fold</th>
+                  <th className="num">Aktual</th>
+                  <th className="num">Prediksi</th>
+                  <th className="num">Residual</th>
                 </tr>
               </thead>
               <tbody className="font-mono text-[12.5px]">
@@ -657,10 +649,10 @@ export function ResultsStepView({
                   <tr key={r.curve_id}>
                     <td>{r.curve_id}</td>
                     <td>{r.group}</td>
-                    <td>{r.fold}</td>
-                    <td>{r.y_true.toFixed(2)}</td>
-                    <td>{r.y_pred.toFixed(2)}</td>
-                    <td>
+                    <td className="num">{r.fold}</td>
+                    <td className="num">{r.y_true.toFixed(2)}</td>
+                    <td className="num">{r.y_pred.toFixed(2)}</td>
+                    <td className="num">
                       {r.residual > 0 ? "+" : ""}
                       {r.residual.toFixed(2)}
                     </td>
@@ -675,9 +667,8 @@ export function ResultsStepView({
       {resTab === "shap" && (
         <Card>
           <CardHeader
-            icon={Sparkles}
             title="Atribusi SHAP"
-            description="Kontribusi fitur dihitung pada ruang fitur ter-scale yang sama dengan model."
+            description="Kontribusi fitur dihitung pada ruang fitur ter-scale dari fold latih."
             actions={
               shapRes ? <Chip tone="ok">{shapRes.explainer_type}</Chip> : undefined
             }
@@ -685,64 +676,65 @@ export function ResultsStepView({
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <Field label="Model SHAP" className="flex-1">
-              <select
+              <CustomSelect
                 value={shapModel}
-                onChange={(e) =>
-                  setShapModel(e.target.value as typeof shapModel)
-                }
-                className="wb-select font-mono"
-              >
-                <option value="random_forest">random_forest</option>
-                <option value="extra_trees">extra_trees</option>
-                <option value="linear_regression_multifeature">
-                  linear_regression_multifeature
-                </option>
-                <option value="svr_rbf">svr_rbf</option>
-              </select>
+                onChange={(next) => setShapModel(next)}
+                options={[
+                  { value: "random_forest", label: MODEL_LABELS.random_forest },
+                  { value: "extra_trees", label: MODEL_LABELS.extra_trees },
+                  {
+                    value: "linear_regression_multifeature",
+                    label: MODEL_LABELS.linear_regression_multifeature,
+                  },
+                  { value: "svr_rbf", label: MODEL_LABELS.svr_rbf },
+                ]}
+              />
             </Field>
             <Field label="Representasi" className="sm:w-44">
-              <select
+              <CustomSelect
                 value={shapRep}
-                onChange={(e) =>
-                  setShapRep(e.target.value as "curve" | "peak")
-                }
-                className="wb-select font-mono"
-              >
-                <option value="curve">curve</option>
-                <option value="peak">peak</option>
-              </select>
+                onChange={(next) => setShapRep(next)}
+                options={[
+                  { value: "curve", label: "curve" },
+                  { value: "peak", label: "peak" },
+                ]}
+                mono
+              />
             </Field>
             <ActionButton
               onClick={handleRunShap}
               loading={shapLoading}
               icon={Sparkles}
+              className="w-full sm:w-auto"
             >
               Hitung SHAP
             </ActionButton>
           </div>
-          <p className="mt-2 font-mono text-[12px] text-[var(--mute)]">
-            Parameter tetap: cabang forward · grid 80 titik · baseline none.
+          <p className="mt-2 font-mono text-[11.5px] text-[var(--mute)]">
+            Parameter tetap: forward · 80 titik · baseline none
           </p>
 
           {shapRes ? (
-            <div className="mt-4">
-              <div className="space-y-2">
+            <div className="mt-5">
+              <div className="space-y-3 sm:space-y-2.5">
                 {shapRes.top_features.map((f) => (
                   <div
                     key={f.feature_name}
-                    className="grid grid-cols-[minmax(88px,120px)_1fr_56px] items-center gap-2.5 text-[12.5px] font-mono"
+                    className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-[12.5px] font-mono sm:grid-cols-[minmax(120px,170px)_1fr_56px]"
                   >
                     <span className="truncate" title={f.feature_name}>
                       {f.feature_name}
                     </span>
-                    <i
-                      className="block h-2.5 rounded-full"
-                      style={{
-                        width: `${Math.max(4, (f.mean_abs_shap / maxShap) * 100)}%`,
-                        background: "var(--acc)",
-                      }}
-                    />
-                    <span className="text-right tabular-nums">
+                    <div className="col-span-2 h-2 overflow-hidden rounded-full bg-[var(--bg)] sm:col-span-1">
+                      <i
+                        className="block h-full rounded-full"
+                        style={{
+                          width: `${Math.max(4, (f.mean_abs_shap / maxShap) * 100)}%`,
+                          background: "var(--acc)",
+                        }}
+                      />
+                    </div>
+                    <span className="col-start-2 row-start-1 text-right tabular-nums sm:col-start-auto sm:row-start-auto">
                       {f.mean_abs_shap.toFixed(2)}
                     </span>
                   </div>
@@ -751,7 +743,7 @@ export function ResultsStepView({
               <Note>{shapRes.limitations_note}</Note>
             </div>
           ) : (
-            <div className="mt-4">
+            <div className="mt-5">
               <EmptyPanel
                 title="Belum ada atribusi SHAP"
                 description="Klik Hitung SHAP untuk melihat fitur potensial paling berpengaruh."
@@ -764,24 +756,17 @@ export function ResultsStepView({
       {resTab === "perm" && (
         <Card>
           <CardHeader
-            icon={ShieldCheck}
             title="Kontrol negatif (uji permutasi)"
-            description="Label target diacak untuk memastikan pipeline tidak menghasilkan performa semu."
+            description="Target diacak untuk memastikan pipeline tidak menghasilkan performa semu."
           />
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <Field label="Model kontrol negatif" className="flex-1">
-              <select
+              <CustomSelect
                 value={permModel}
-                onChange={(e) => setPermModel(e.target.value as ModelName)}
-                className="wb-select font-mono"
-              >
-                {MODEL_OPTIONS.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.value}
-                  </option>
-                ))}
-              </select>
+                onChange={(next) => setPermModel(next)}
+                options={MODEL_OPTIONS}
+              />
             </Field>
             <Field label="Jumlah permutasi" className="sm:w-40">
               <input
@@ -797,62 +782,64 @@ export function ResultsStepView({
               onClick={handleRunPerm}
               loading={permLoading}
               icon={Play}
+              className="w-full sm:w-auto"
             >
               Jalankan uji
             </ActionButton>
           </div>
-          <p className="mt-2 font-mono text-[12px] text-[var(--mute)]">
-            Parameter tetap: cabang forward · grid 60 titik · GroupKFold 5 fold.
+          <p className="mt-2 font-mono text-[11.5px] text-[var(--mute)]">
+            Parameter tetap: forward · 60 titik · GroupKFold 5 fold
           </p>
 
           {permRes ? (
-            <div className="mt-4">
+            <div className="mt-5">
               <div className="grid gap-3 sm:grid-cols-3">
                 <KpiCard
-                  icon={Gauge}
                   label="RMSE model asli"
                   value={permRes.real_rmse.toFixed(2)}
                   unit="µM"
                 />
                 <KpiCard
-                  icon={Activity}
                   label="RMSE diacak"
                   value={permRes.mean_permuted_rmse.toFixed(2)}
                   unit="µM"
                   sub="Rata-rata label teracak"
                 />
                 <KpiCard
-                  icon={ShieldCheck}
                   label="p-value"
                   value={permRes.empirical_p_value_rmse.toFixed(3)}
                   sub={`dari ${permRes.n_permutations} permutasi`}
                 />
               </div>
 
-              <div className="mt-4 space-y-2.5">
-                <div className="grid grid-cols-[minmax(96px,140px)_1fr_64px] items-center gap-2.5 text-[13px]">
+              <div className="mt-5 space-y-3">
+                <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-[13px] sm:grid-cols-[150px_1fr_64px]">
                   <span>Model asli</span>
-                  <i
-                    className="block h-2.5 rounded-full"
-                    style={{
-                      width: `${Math.max(4, (permRes.real_rmse / maxPermRmse) * 100)}%`,
-                      background: "var(--acc)",
-                    }}
-                  />
-                  <span className="text-right font-mono tabular-nums">
+                  <div className="col-span-2 h-2.5 overflow-hidden rounded-full bg-[var(--bg)] sm:col-span-1">
+                    <i
+                      className="block h-full rounded-full"
+                      style={{
+                        width: `${Math.max(4, (permRes.real_rmse / maxPermRmse) * 100)}%`,
+                        background: "var(--acc)",
+                      }}
+                    />
+                  </div>
+                  <span className="col-start-2 row-start-1 text-right font-mono tabular-nums sm:col-start-auto sm:row-start-auto">
                     {permRes.real_rmse.toFixed(2)}
                   </span>
                 </div>
-                <div className="grid grid-cols-[minmax(96px,140px)_1fr_64px] items-center gap-2.5 text-[13px]">
+                <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-[13px] sm:grid-cols-[150px_1fr_64px]">
                   <span>Diacak (rata-rata)</span>
-                  <i
-                    className="block h-2.5 rounded-full opacity-50"
-                    style={{
-                      width: `${Math.max(4, (permRes.mean_permuted_rmse / maxPermRmse) * 100)}%`,
-                      background: "var(--mute)",
-                    }}
-                  />
-                  <span className="text-right font-mono tabular-nums">
+                  <div className="col-span-2 h-2.5 overflow-hidden rounded-full bg-[var(--bg)] sm:col-span-1">
+                    <i
+                      className="block h-full rounded-full opacity-60"
+                      style={{
+                        width: `${Math.max(4, (permRes.mean_permuted_rmse / maxPermRmse) * 100)}%`,
+                        background: "var(--mute)",
+                      }}
+                    />
+                  </div>
+                  <span className="col-start-2 row-start-1 text-right font-mono tabular-nums sm:col-start-auto sm:row-start-auto">
                     {permRes.mean_permuted_rmse.toFixed(2)}
                   </span>
                 </div>
@@ -861,12 +848,12 @@ export function ResultsStepView({
               <Note tone="info">
                 RMSE dalam µM. R² model asli {permRes.real_r2.toFixed(3)}; p ={" "}
                 {permRes.empirical_p_value_rmse.toFixed(3)} dari{" "}
-                {permRes.n_permutations} permutasi. p kecil menunjukkan performa
-                asli lebih baik daripada label teracak.
+                {permRes.n_permutations} permutasi. Nilai p kecil menandakan
+                performa asli lebih baik daripada label teracak.
               </Note>
             </div>
           ) : (
-            <div className="mt-4">
+            <div className="mt-5">
               <EmptyPanel
                 title="Belum ada hasil uji"
                 description="Klik Jalankan uji untuk membandingkan performa model asli dengan label yang diacak."
@@ -879,19 +866,18 @@ export function ResultsStepView({
       {resTab === "hist" && (
         <Card>
           <CardHeader
-            icon={Table2}
             title="Riwayat eksperimen sesi"
-            description={`${runs.length} pelatihan tersimpan di memori sesi ini.`}
+            description={`${runs.length} pelatihan tersimpan di memori sesi ini`}
           />
-          <TableShell maxHeightClass="max-h-80" minWidthClass="min-w-[640px]">
+          <TableShell maxHeightClass="max-h-80" minWidthClass="min-w-[600px]">
             <thead>
               <tr>
                 <th>Waktu</th>
                 <th>Model</th>
-                <th>RMSE</th>
-                <th>MAE</th>
-                <th>R²</th>
-                <th>Aksi</th>
+                <th className="num">RMSE</th>
+                <th className="num">MAE</th>
+                <th className="num">R²</th>
+                <th className="num">Aksi</th>
               </tr>
             </thead>
             <tbody className="font-mono text-[12.5px]">
@@ -905,11 +891,13 @@ export function ResultsStepView({
                   }
                 >
                   <td className="text-[var(--mute)]">{r.timestamp}</td>
-                  <td>{r.model_name}</td>
-                  <td>{r.metrics.rmse.toFixed(3)}</td>
-                  <td>{r.metrics.mae.toFixed(3)}</td>
-                  <td>{r.metrics.r2.toFixed(3)}</td>
-                  <td>
+                  <td className="font-sans font-medium">
+                    {MODEL_LABELS[r.model_name]}
+                  </td>
+                  <td className="num">{r.metrics.rmse.toFixed(3)}</td>
+                  <td className="num">{r.metrics.mae.toFixed(3)}</td>
+                  <td className="num">{r.metrics.r2.toFixed(3)}</td>
+                  <td className="num">
                     <ActionButton
                       variant="ghost"
                       className="wb-btn-sm"

@@ -1,19 +1,15 @@
 "use client";
 
 import {
-  Activity,
   ArrowRight,
   ChartLine,
-  Database,
-  Gauge,
   Play,
   Search,
   SlidersHorizontal,
   Sparkles,
-  Table2,
   Upload,
 } from "lucide-react";
-import type { Data } from "plotly.js-dist-min";
+import type { Data, Layout } from "plotly.js-dist-min";
 import { useMemo, useState } from "react";
 import { PlotlyChart } from "@/components/PlotlyChart";
 import {
@@ -21,6 +17,8 @@ import {
   Card,
   CardHeader,
   Chip,
+  CustomMultiSelect,
+  CustomSelect,
   EmptyPanel,
   ErrorNote,
   Field,
@@ -41,24 +39,29 @@ import type {
   PreprocessPreviewResponse,
 } from "@/lib/types";
 
-// Shade of Blue palette for concentration gradients (light sky -> deep navy)
-const BLUE_CONC_SCALE = [
-  "#93c5fd",
-  "#60a5fa",
-  "#3b82f6",
-  "#2563eb",
-  "#1d4ed8",
-  "#1e3a8a",
+// Scientific multi-hue palette for concentration gradients (indigo -> cyan -> teal -> amber -> orange -> rose)
+const CONC_SCALE = [
+  "#6366f1",
+  "#0ea5e9",
+  "#14b8a6",
+  "#eab308",
+  "#f97316",
+  "#e11d48",
 ];
 
-function blueForConcentration(conc: number, maxConc: number): string {
-  if (maxConc <= 0) return BLUE_CONC_SCALE[3];
-  const ratio = Math.max(0, Math.min(1, conc / maxConc));
+function colorForConcentration(
+  conc: number,
+  minConc: number,
+  maxConc: number
+): string {
+  const span = maxConc - minConc;
+  if (span <= 0) return CONC_SCALE[1];
+  const ratio = Math.max(0, Math.min(1, (conc - minConc) / span));
   const idx = Math.min(
-    BLUE_CONC_SCALE.length - 1,
-    Math.floor(ratio * (BLUE_CONC_SCALE.length - 1))
+    CONC_SCALE.length - 1,
+    Math.round(ratio * (CONC_SCALE.length - 1))
   );
-  return BLUE_CONC_SCALE[idx];
+  return CONC_SCALE[idx];
 }
 
 interface DataStepViewProps {
@@ -82,26 +85,31 @@ export function DataStepView({
   const [dragOver, setDragOver] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [electrodeFilter, setElectrodeFilter] = useState("ALL");
+  const [electrodeFilter, setElectrodeFilter] = useState<string[] | null>(null);
 
   const electrodes = useMemo(() => {
     if (!dataset) return [];
     return Array.from(new Set(dataset.curves.map((c) => c.electrode_id)));
   }, [dataset]);
 
+  const activeElectrodes = useMemo(
+    () => electrodeFilter ?? electrodes,
+    [electrodeFilter, electrodes]
+  );
+
   const filteredCurves = useMemo(() => {
     if (!dataset) return [];
     const needle = query.trim().toLowerCase();
+    const allowed = new Set(activeElectrodes);
     return dataset.curves.filter((curve) => {
-      const matchesElectrode =
-        electrodeFilter === "ALL" || curve.electrode_id === electrodeFilter;
+      const matchesElectrode = allowed.has(curve.electrode_id);
       const matchesQuery =
         needle === "" ||
         curve.curve_id.toLowerCase().includes(needle) ||
         curve.electrode_id.toLowerCase().includes(needle);
       return matchesElectrode && matchesQuery;
     });
-  }, [dataset, electrodeFilter, query]);
+  }, [dataset, activeElectrodes, query]);
 
   async function handleGenerate() {
     setLoading(true);
@@ -145,32 +153,39 @@ export function DataStepView({
   return (
     <div>
       <PageHeader
-        icon={Database}
         title="Data"
-        description="Muat data untuk memulai. Semua diproses di memori dan tidak disimpan ke disk."
+        description="Muat dataset sintetis atau unggah berkas CSV/TSV (diproses di memori)."
+        actions={
+          dataset ? (
+            <ActionButton onClick={onNext} icon={ArrowRight} iconAfter>
+              Lanjut ke Sinyal
+            </ActionButton>
+          ) : undefined
+        }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+      <div
+        className={`grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] ${
+          dataset ? "lg:items-start" : "lg:items-stretch"
+        }`}
+      >
         <Card>
-          <CardHeader
-            icon={Sparkles}
-            title="Sumber data"
-            description="Generator sintetis untuk uji alur, atau unggah berkas CSV/TSV internal."
-          />
+          <CardHeader title="Sumber data" />
 
           <SegTabs
             label="Sumber data"
             value={sourceTab}
             onChange={setSourceTab}
+            fullWidth
             options={[
-              { value: "gen", label: "Data sintetis", icon: Sparkles },
+              { value: "gen", label: "Sintetis", icon: Sparkles },
               { value: "csv", label: "Unggah CSV/TSV", icon: Upload },
             ]}
           />
 
           {sourceTab === "gen" ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Seed">
+              <Field label="Seed" hint="Bilangan bulat">
                 <input
                   type="number"
                   value={seed}
@@ -178,7 +193,7 @@ export function DataStepView({
                   className="wb-input font-mono"
                 />
               </Field>
-              <Field label="Elektroda" hint="2–20 elektroda sintetis.">
+              <Field label="Elektroda" hint="2–20">
                 <input
                   type="number"
                   min={2}
@@ -188,7 +203,7 @@ export function DataStepView({
                   className="wb-input font-mono"
                 />
               </Field>
-              <Field label="Batch" hint="1–10 batch fisik.">
+              <Field label="Batch" hint="1–10">
                 <input
                   type="number"
                   min={1}
@@ -198,7 +213,7 @@ export function DataStepView({
                   className="wb-input font-mono"
                 />
               </Field>
-              <Field label="Titik per half-scan" hint="15–300 titik.">
+              <Field label="Titik / half-scan" hint="15–300">
                 <input
                   type="number"
                   min={15}
@@ -217,9 +232,8 @@ export function DataStepView({
                 >
                   Buat dataset
                 </ActionButton>
-                <p className="mt-2 text-[12px] leading-snug text-[var(--mute)]">
-                  Konsentrasi tetap 0–100 µM (6 level, 1 replikasi). Data
-                  sintetis hanya untuk uji alur kerja.
+                <p className="mt-2 text-center font-mono text-[11.5px] text-[var(--mute)]">
+                  0–100 µM · 6 level · 1 replikasi
                 </p>
               </div>
             </div>
@@ -282,9 +296,8 @@ export function DataStepView({
         {dataset ? (
           <Card>
             <CardHeader
-              icon={Table2}
               title="Ringkasan dataset"
-              description={`${dataset.summary.n_rows.toLocaleString("id-ID")} baris observasi dalam sesi memori aktif.`}
+              description={`${dataset.summary.n_rows.toLocaleString("id-ID")} baris observasi`}
               actions={
                 <Chip tone={dataset.is_synthetic ? "warn" : "ok"}>
                   {dataset.is_synthetic
@@ -294,24 +307,20 @@ export function DataStepView({
               }
             />
 
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <KpiCard
-                icon={ChartLine}
                 label="Kurva"
                 value={dataset.summary.n_curves}
               />
               <KpiCard
-                icon={Activity}
                 label="Elektroda"
                 value={dataset.summary.n_electrodes}
               />
               <KpiCard
-                icon={Database}
                 label="Batch"
                 value={dataset.summary.n_batches}
               />
               <KpiCard
-                icon={Gauge}
                 label="Konsentrasi"
                 value={`${dataset.summary.concentration_min_uM}–${dataset.summary.concentration_max_uM}`}
                 unit="µM"
@@ -320,8 +329,8 @@ export function DataStepView({
 
             {dataset.is_synthetic && (
               <Note>
-                Data sintetis hanya untuk menguji pipeline. Jangan dipakai
-                untuk klaim akurasi model atau memilih metode terbaik.
+                Data sintetis hanya untuk uji alur pipeline — bukan untuk klaim
+                akurasi model.
               </Note>
             )}
 
@@ -341,19 +350,14 @@ export function DataStepView({
                   />
                 </div>
               </Field>
-              <Field label="Elektroda" className="sm:w-44">
-                <select
-                  value={electrodeFilter}
-                  onChange={(e) => setElectrodeFilter(e.target.value)}
-                  className="wb-select font-mono"
-                >
-                  <option value="ALL">Semua</option>
-                  {electrodes.map((electrode) => (
-                    <option key={electrode} value={electrode}>
-                      {electrode}
-                    </option>
-                  ))}
-                </select>
+              <Field label="Elektroda" className="sm:w-52">
+                <CustomMultiSelect
+                  values={activeElectrodes}
+                  onChange={(next) => setElectrodeFilter(next)}
+                  options={electrodes.map((e) => ({ value: e, label: e }))}
+                  allLabel="Semua"
+                  mono
+                />
               </Field>
             </div>
 
@@ -362,12 +366,14 @@ export function DataStepView({
                 Menampilkan {filteredCurves.length} dari {dataset.curves.length}{" "}
                 kurva
               </span>
-              {(query !== "" || electrodeFilter !== "ALL") && (
+              {(query !== "" ||
+                (electrodeFilter !== null &&
+                  electrodeFilter.length !== electrodes.length)) && (
                 <button
                   type="button"
                   onClick={() => {
                     setQuery("");
-                    setElectrodeFilter("ALL");
+                    setElectrodeFilter(null);
                   }}
                   className="cursor-pointer font-medium text-[var(--acc)] hover:underline"
                 >
@@ -383,8 +389,8 @@ export function DataStepView({
                     <th>Kurva</th>
                     <th>Elektroda</th>
                     <th>Batch</th>
-                    <th>Konsentrasi (µM)</th>
-                    <th>Titik</th>
+                    <th className="num">Konsentrasi (µM)</th>
+                    <th className="num">Titik</th>
                   </tr>
                 </thead>
                 <tbody className="font-mono text-[12.5px]">
@@ -393,8 +399,8 @@ export function DataStepView({
                       <td>{curve.curve_id}</td>
                       <td>{curve.electrode_id}</td>
                       <td>{curve.batch_id}</td>
-                      <td>{curve.concentration_uM.toFixed(1)}</td>
-                      <td>{curve.potential_v.length}</td>
+                      <td className="num">{curve.concentration_uM.toFixed(1)}</td>
+                      <td className="num">{curve.potential_v.length}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -404,17 +410,12 @@ export function DataStepView({
                 Tidak ada kurva yang cocok dengan filter.
               </p>
             )}
-
-            <div className="mt-4 flex justify-end">
-              <ActionButton onClick={onNext} icon={ArrowRight} iconAfter>
-                Lanjut ke sinyal
-              </ActionButton>
-            </div>
           </Card>
         ) : (
           <EmptyPanel
+            className="h-full"
             title="Belum ada dataset"
-            description="Buat dataset sintetis atau unggah berkas CSV/TSV. Ringkasan dan daftar kurva akan muncul di sini."
+            description="Buat dataset sintetis atau unggah berkas CSV/TSV di panel kiri."
           />
         )}
       </div>
@@ -434,7 +435,11 @@ export function SignalStepView({
   onNext,
 }: SignalStepViewProps) {
   const [sigTab, setSigTab] = useState<"cv" | "pre">("cv");
-  const [selectedElectrode, setSelectedElectrode] = useState<string>("ALL");
+  const [selectedElectrodes, setSelectedElectrodes] = useState<string[] | null>(
+    null
+  );
+  const [selectedConcs, setSelectedConcs] = useState<string[] | null>(null);
+  const [selectedBatches, setSelectedBatches] = useState<string[] | null>(null);
 
   const [curveId, setCurveId] = useState<string>("");
   const [branch, setBranch] = useState<BranchMode>("forward");
@@ -449,15 +454,51 @@ export function SignalStepView({
     return Array.from(new Set(dataset.curves.map((c) => c.electrode_id)));
   }, [dataset]);
 
-  const filteredCurves = useMemo(() => {
+  const concentrations = useMemo(() => {
     if (!dataset) return [];
-    const list =
-      selectedElectrode === "ALL"
-        ? dataset.curves
-        : dataset.curves.filter((c) => c.electrode_id === selectedElectrode);
-    return list.slice(0, 24);
-  }, [dataset, selectedElectrode]);
+    const unique = Array.from(
+      new Set(dataset.curves.map((c) => c.concentration_uM))
+    ).sort((a, b) => a - b);
+    return unique.map((v) => String(v));
+  }, [dataset]);
 
+  const batches = useMemo(() => {
+    if (!dataset) return [];
+    return Array.from(new Set(dataset.curves.map((c) => c.batch_id)));
+  }, [dataset]);
+
+  const activeElectrodes = useMemo(
+    () => selectedElectrodes ?? electrodes,
+    [selectedElectrodes, electrodes]
+  );
+  const activeConcs = useMemo(
+    () => selectedConcs ?? concentrations,
+    [selectedConcs, concentrations]
+  );
+  const activeBatches = useMemo(
+    () => selectedBatches ?? batches,
+    [selectedBatches, batches]
+  );
+
+  const matchingCurves = useMemo(() => {
+    if (!dataset) return [];
+    const eSet = new Set(activeElectrodes);
+    const cSet = new Set(activeConcs);
+    const bSet = new Set(activeBatches);
+    return dataset.curves.filter(
+      (c) =>
+        eSet.has(c.electrode_id) &&
+        cSet.has(String(c.concentration_uM)) &&
+        bSet.has(c.batch_id)
+    );
+  }, [dataset, activeElectrodes, activeConcs, activeBatches]);
+
+  const filteredCurves = useMemo(
+    () => matchingCurves.slice(0, 30),
+    [matchingCurves]
+  );
+
+  const minConc = dataset?.summary.concentration_min_uM ?? 0;
   const maxConc = dataset?.summary.concentration_max_uM ?? 100;
 
   const cvTraces: Data[] = useMemo(
@@ -469,26 +510,81 @@ export function SignalStepView({
         x: c.potential_v,
         y: c.current_a.map((i) => i * 1e6),
         line: {
-          width: 1.7,
-          color: blueForConcentration(c.concentration_uM, maxConc),
+          width: 1.9,
+          color: colorForConcentration(c.concentration_uM, minConc, maxConc),
         },
         hovertemplate:
           "<b>%{fullData.name}</b><br>Potensial = %{x:.3f} V<br>Arus = %{y:.2f} µA<extra></extra>",
       })),
-    [filteredCurves, maxConc]
+    [filteredCurves, minConc, maxConc]
+  );
+
+  const cvLayout: Partial<Layout> = useMemo(
+    () => ({
+      xaxis: { title: { text: "Potensial (V)" } },
+      yaxis: { title: { text: "Arus (µA)" } },
+      showlegend: false,
+    }),
+    []
+  );
+
+  const preLayout: Partial<Layout> = useMemo(
+    () => ({
+      xaxis: { title: { text: "Potensial Grid (V)" } },
+      yaxis: { title: { text: "Arus (µA)" } },
+    }),
+    []
+  );
+
+  const preTraces: Data[] = useMemo(
+    () =>
+      preview
+        ? [
+            {
+              type: "scatter",
+              mode: "lines",
+              name: "Asli (CubicSpline, none)",
+              x: preview.potential_grid_v,
+              y: preview.resampled_none_a.map((v) => v * 1e6),
+              line: {
+                color: theme === "dark" ? "#8ca0bc" : "#64748b",
+                width: 1.5,
+              },
+            },
+            {
+              type: "scatter",
+              mode: "lines",
+              name: "Baseline airPLS",
+              x: preview.potential_grid_v,
+              y: preview.airpls_baseline_a.map((v) => v * 1e6),
+              line: { color: "#d97706", width: 1.5, dash: "dash" },
+            },
+            {
+              type: "scatter",
+              mode: "lines",
+              name: "Terkoreksi (airPLS)",
+              x: preview.potential_grid_v,
+              y: preview.airpls_corrected_a.map((v) => v * 1e6),
+              line: {
+                color: theme === "dark" ? "#60a5fa" : "#1d4ed8",
+                width: 2.1,
+              },
+            },
+          ]
+        : [],
+    [preview, theme]
   );
 
   if (!dataset) {
     return (
       <div>
         <PageHeader
-          icon={Activity}
           title="Sinyal"
-          description="Eksplorasi voltammogram dan koreksi baseline per kurva."
+          description="Inspeksi voltammogram dan koreksi baseline per kurva."
         />
         <EmptyPanel
           title="Dataset belum dimuat"
-          description="Kembali ke langkah 1 untuk membuat atau mengunggah dataset terlebih dahulu."
+          description="Kembali ke langkah Data untuk membuat atau mengunggah dataset."
         />
       </div>
     );
@@ -516,50 +612,19 @@ export function SignalStepView({
     }
   }
 
-  const preTraces: Data[] = preview
-    ? [
-        {
-          type: "scatter",
-          mode: "lines",
-          name: "Asli (CubicSpline, none)",
-          x: preview.potential_grid_v,
-          y: preview.resampled_none_a.map((v) => v * 1e6),
-          line: {
-            color: theme === "dark" ? "#8ca0bc" : "#64748b",
-            width: 1.5,
-          },
-        },
-        {
-          type: "scatter",
-          mode: "lines",
-          name: "Baseline airPLS",
-          x: preview.potential_grid_v,
-          y: preview.airpls_baseline_a.map((v) => v * 1e6),
-          line: { color: "#d97706", width: 1.5, dash: "dash" },
-        },
-        {
-          type: "scatter",
-          mode: "lines",
-          name: "Terkoreksi (airPLS)",
-          x: preview.potential_grid_v,
-          y: preview.airpls_corrected_a.map((v) => v * 1e6),
-          line: {
-            color: theme === "dark" ? "#60a5fa" : "#1d4ed8",
-            width: 2.1,
-          },
-        },
-      ]
-    : [];
-
   return (
     <div>
       <PageHeader
-        icon={Activity}
         title="Sinyal"
         description={
           sigTab === "cv"
-            ? "Seret untuk zoom, klik dua kali untuk reset."
-            : "Koreksi baseline per kurva, tanpa belajar statistik antar sampel."
+            ? "Inspeksi voltammogram mentah per elektroda (seret untuk zoom, klik ganda untuk reset)."
+            : "Pratinjau koreksi baseline airPLS per kurva tanpa belajar statistik lintas sampel."
+        }
+        actions={
+          <ActionButton onClick={onNext} icon={ArrowRight} iconAfter>
+            Lanjut ke Model
+          </ActionButton>
         }
       />
 
@@ -574,101 +639,128 @@ export function SignalStepView({
       />
 
       {sigTab === "cv" ? (
-        <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+        <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
           <Card>
             <CardHeader
-              icon={SlidersHorizontal}
-              title="Filter tampilan"
-              description="Batasi kurva yang digambar pada chart."
+              title="Filter kurva"
+              actions={
+                (selectedElectrodes !== null ||
+                  selectedConcs !== null ||
+                  selectedBatches !== null) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedElectrodes(null);
+                      setSelectedConcs(null);
+                      setSelectedBatches(null);
+                    }}
+                    className="cursor-pointer text-[12px] font-medium text-[var(--acc)] hover:underline"
+                  >
+                    Reset
+                  </button>
+                )
+              }
             />
-            <Field label="Elektroda">
-              <select
-                value={selectedElectrode}
-                onChange={(e) => setSelectedElectrode(e.target.value)}
-                className="wb-select font-mono"
-              >
-                <option value="ALL">Semua</option>
-                {electrodes.map((electrode) => (
-                  <option key={electrode} value={electrode}>
-                    {electrode}
-                  </option>
-                ))}
-              </select>
-            </Field>
 
-            <div className="mt-4">
-              <span className="wb-label">Gradasi konsentrasi</span>
+            <div className="grid gap-3">
+              <Field label="Elektroda">
+                <CustomMultiSelect
+                  values={activeElectrodes}
+                  onChange={(next) => setSelectedElectrodes(next)}
+                  options={electrodes.map((e) => ({ value: e, label: e }))}
+                  allLabel="Semua elektroda"
+                  mono
+                />
+              </Field>
+
+              <Field label="Konsentrasi (µM)">
+                <CustomMultiSelect
+                  values={activeConcs}
+                  onChange={(next) => setSelectedConcs(next)}
+                  options={concentrations.map((c) => ({
+                    value: c,
+                    label: `${c} µM`,
+                  }))}
+                  allLabel="Semua konsentrasi"
+                  mono
+                />
+              </Field>
+
+              {batches.length > 1 && (
+                <Field label="Batch">
+                  <CustomMultiSelect
+                    values={activeBatches}
+                    onChange={(next) => setSelectedBatches(next)}
+                    options={batches.map((b) => ({ value: b, label: b }))}
+                    allLabel="Semua batch"
+                    mono
+                  />
+                </Field>
+              )}
+            </div>
+
+            <div className="mt-4 border-t border-[var(--line)] pt-3.5">
+              <span className="wb-label">Skala warna konsentrasi</span>
               <div
-                className="mt-2 h-2 rounded-full"
+                className="mt-2 h-2.5 rounded-full"
                 style={{
                   background:
-                    "linear-gradient(90deg, #93c5fd 0%, #3b82f6 50%, #1e3a8a 100%)",
+                    "linear-gradient(90deg, #6366f1 0%, #0ea5e9 22%, #14b8a6 44%, #eab308 66%, #f97316 84%, #e11d48 100%)",
                 }}
               />
-              <div className="mt-1.5 flex justify-between font-mono text-[12px] text-[var(--mute)]">
+              <div className="mt-1.5 flex justify-between font-mono text-[11.5px] text-[var(--mute)]">
                 <span>{dataset.summary.concentration_min_uM} µM</span>
                 <span>{dataset.summary.concentration_max_uM} µM</span>
               </div>
             </div>
 
-            <p className="mt-4 text-[12px] leading-snug text-[var(--mute)]">
-              Menampilkan {filteredCurves.length} kurva (maks. 24). Warna biru
-              menunjukkan konsentrasi; arahkan kursor ke kurva untuk melihat
-              curve_id dan nilai tepatnya.
+            <p className="mt-3 text-[12px] leading-snug text-[var(--mute)]">
+              Menampilkan {filteredCurves.length} dari {matchingCurves.length}{" "}
+              kurva cocok (maks. 30).
             </p>
           </Card>
 
           <Card>
-            <CardHeader
-              icon={Activity}
-              title="Voltammogram"
-              description="Potensial versus arus. Warna biru = konsentrasi; arahkan kursor ke kurva untuk curve_id."
-            />
+            <CardHeader title="Voltammogram" />
             <PlotlyChart
               data={cvTraces}
-              height={340}
+              height={360}
               theme={theme}
-              layout={{
-                margin: { l: 56, r: 16, t: 16, b: 48 },
-                xaxis: { title: { text: "Potensial (V)" } },
-                yaxis: { title: { text: "Arus (µA)" } },
-                showlegend: false,
-              }}
+              layout={cvLayout}
             />
           </Card>
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
+        <div
+          className={`grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] ${
+            preview ? "lg:items-start" : "lg:items-stretch"
+          }`}
+        >
           <Card>
-            <CardHeader
-              icon={SlidersHorizontal}
-              title="Parameter preprocessing"
-              description="Diterapkan per kurva, bukan statistik lintas sampel."
-            />
+            <CardHeader title="Parameter preprocessing" />
 
             <div className="grid gap-3">
               <Field label="Kurva">
-                <select
+                <CustomSelect
                   value={activeCurveId}
-                  onChange={(e) => setCurveId(e.target.value)}
-                  className="wb-select font-mono"
-                >
-                  {dataset.curves.map((c) => (
-                    <option key={c.curve_id} value={c.curve_id}>
-                      {c.curve_id} · {c.concentration_uM} µM
-                    </option>
-                  ))}
-                </select>
+                  onChange={(next) => setCurveId(next)}
+                  options={dataset.curves.map((c) => ({
+                    value: c.curve_id,
+                    label: `${c.curve_id} · ${c.concentration_uM} µM`,
+                  }))}
+                  mono
+                />
               </Field>
               <Field label="Cabang">
-                <select
+                <CustomSelect
                   value={branch}
-                  onChange={(e) => setBranch(e.target.value as BranchMode)}
-                  className="wb-select font-mono"
-                >
-                  <option value="forward">forward</option>
-                  <option value="both">both</option>
-                </select>
+                  onChange={(next) => setBranch(next)}
+                  options={[
+                    { value: "forward", label: "forward" },
+                    { value: "both", label: "both" },
+                  ]}
+                  mono
+                />
               </Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Grid points">
@@ -705,46 +797,31 @@ export function SignalStepView({
             <ErrorNote message={error} />
           </Card>
 
-          <Card>
-            <CardHeader
-              icon={ChartLine}
-              title="Perbandingan baseline"
-              description="Abu: asli (resampled) • Putus-putus: baseline airPLS • Biru: terkoreksi."
-              actions={
-                preview ? <Chip tone="ok">{preview.curve_id}</Chip> : undefined
-              }
-            />
-            {preview ? (
-              <div>
-                <PlotlyChart
-                  data={preTraces}
-                  height={340}
-                  theme={theme}
-                  layout={{
-                    margin: { l: 56, r: 16, t: 16, b: 48 },
-                    xaxis: { title: { text: "Potensial Grid (V)" } },
-                    yaxis: { title: { text: "Arus (µA)" } },
-                  }}
-                />
-                <p className="mt-2 font-mono text-[12px] text-[var(--mute)]">
-                  Grid {preview.n_points} titik · cabang {preview.branch}
-                </p>
-              </div>
-            ) : (
-              <EmptyPanel
-                title="Belum ada pratinjau"
-                description="Atur parameter lalu klik Jalankan untuk membandingkan kurva sebelum dan sesudah koreksi baseline airPLS."
+          {preview ? (
+            <Card>
+              <CardHeader
+                title="Perbandingan baseline"
+                actions={<Chip tone="ok">{preview.curve_id}</Chip>}
               />
-            )}
-          </Card>
+              <PlotlyChart
+                data={preTraces}
+                height={360}
+                theme={theme}
+                layout={preLayout}
+              />
+              <p className="mt-2 font-mono text-[12px] text-[var(--mute)]">
+                Grid {preview.n_points} titik · cabang {preview.branch}
+              </p>
+            </Card>
+          ) : (
+            <EmptyPanel
+              className="h-full"
+              title="Belum ada pratinjau"
+              description="Pilih kurva dan klik Jalankan untuk membandingkan sinyal sebelum dan sesudah koreksi airPLS."
+            />
+          )}
         </div>
       )}
-
-      <div className="mt-4 flex justify-end">
-        <ActionButton onClick={onNext} icon={ArrowRight} iconAfter>
-          Lanjut ke model
-        </ActionButton>
-      </div>
     </div>
   );
 }

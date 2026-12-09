@@ -1,7 +1,14 @@
 "use client";
 
-import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { LoaderCircle, TriangleAlert } from "lucide-react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
+import { Check, ChevronDown, LoaderCircle, Search, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { EmptyStateArt } from "@/components/graphics";
 
@@ -10,31 +17,28 @@ function cx(...values: Array<string | false | null | undefined>): string {
 }
 
 export function PageHeader({
-  icon: Icon,
   title,
   description,
+  actions,
 }: {
   icon?: LucideIcon;
   title: string;
   description?: string;
+  actions?: ReactNode;
 }) {
   return (
-    <header className="mb-5 flex items-start gap-3">
-      {Icon && (
-        <span className="wb-icon-badge mt-0.5 h-9 w-9">
-          <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-        </span>
-      )}
-      <div>
-        <h1 className="text-[22px] font-semibold leading-tight tracking-tight">
+    <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-[20px] font-semibold leading-tight tracking-tight sm:text-[22px]">
           {title}
         </h1>
         {description && (
-          <p className="mt-1 max-w-[78ch] text-[14px] text-[var(--mute)]">
+          <p className="mt-1 max-w-[68ch] text-[13.5px] text-[var(--mute)]">
             {description}
           </p>
         )}
       </div>
+      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </header>
   );
 }
@@ -50,7 +54,6 @@ export function Card({
 }
 
 export function CardHeader({
-  icon: Icon,
   title,
   description,
   actions,
@@ -61,21 +64,16 @@ export function CardHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-      <div className="flex items-start gap-2.5">
-        {Icon && (
-          <span className="wb-icon-badge">
-            <Icon className="h-4 w-4" aria-hidden="true" />
-          </span>
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-2.5">
+      <div className="min-w-0">
+        <h2 className="text-[14.5px] font-semibold leading-snug tracking-tight">
+          {title}
+        </h2>
+        {description && (
+          <p className="mt-0.5 text-[12.5px] leading-snug text-[var(--mute)]">
+            {description}
+          </p>
         )}
-        <div>
-          <h2 className="text-[15px] font-semibold leading-tight">{title}</h2>
-          {description && (
-            <p className="mt-0.5 text-[13px] text-[var(--mute)]">
-              {description}
-            </p>
-          )}
-        </div>
       </div>
       {actions}
     </div>
@@ -111,15 +109,299 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <label className={cx("grid gap-1.5", className)}>
+    <div className={cx("flex flex-col gap-1.5", className)}>
       <span className="wb-label">{label}</span>
       {children}
       {hint && (
-        <small className="text-[12px] leading-snug text-[var(--mute)]">
+        <small className="text-[11.5px] leading-snug text-[var(--mute)]">
           {hint}
         </small>
       )}
-    </label>
+    </div>
+  );
+}
+
+export function CustomSelect<T extends string>({
+  value,
+  onChange,
+  options,
+  disabled = false,
+  mono = false,
+  placeholder = "Pilih...",
+  className,
+}: {
+  value: T;
+  onChange: (next: T) => void;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  disabled?: boolean;
+  mono?: boolean;
+  placeholder?: string;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const selected = options.find((opt) => opt.value === value);
+
+  return (
+    <div ref={rootRef} className={cx("relative", className)}>
+      <button
+        type="button"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className={cx(
+          "wb-input flex items-center justify-between gap-2 px-3 text-left",
+          mono && "font-mono",
+          disabled && "cursor-not-allowed opacity-55",
+          open && "border-[var(--acc)]"
+        )}
+      >
+        <span className={cx("truncate", !selected && "text-[var(--mute)]")}>
+          {selected ? selected.label : placeholder}
+        </span>
+        <ChevronDown
+          className={cx(
+            "h-4 w-4 shrink-0 text-[var(--mute)] transition-transform duration-150",
+            open && "rotate-180 text-[var(--acc)]"
+          )}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && !disabled && (
+        <div
+          role="listbox"
+          className="wb-popover wb-fade absolute left-0 right-0 top-[calc(100%+5px)] z-40 max-h-60 overflow-y-auto p-1"
+        >
+          {options.map((opt) => {
+            const active = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className={cx(
+                  "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors",
+                  mono && "font-mono",
+                  active
+                    ? "bg-[var(--acc-soft)] font-medium text-[var(--acc)]"
+                    : "text-[var(--ink)] hover:bg-[var(--bg-elevated)]"
+                )}
+              >
+                <span className="truncate">{opt.label}</span>
+                {active && (
+                  <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CustomMultiSelect({
+  values,
+  onChange,
+  options,
+  allLabel = "Semua",
+  emptyLabel = "Tidak ada dipilih",
+  mono = false,
+  className,
+}: {
+  values: string[];
+  onChange: (next: string[]) => void;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  allLabel?: string;
+  emptyLabel?: string;
+  mono?: boolean;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const filteredOptions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((o) => o.label.toLowerCase().includes(q));
+  }, [options, search]);
+
+  const allSelected = options.length > 0 && values.length === options.length;
+
+  const summary = useMemo(() => {
+    if (options.length === 0) return emptyLabel;
+    if (allSelected) return `${allLabel} (${options.length})`;
+    if (values.length === 0) return emptyLabel;
+    if (values.length <= 2) {
+      return values
+        .map((v) => options.find((o) => o.value === v)?.label ?? v)
+        .join(", ");
+    }
+    return `${values.length} dari ${options.length} dipilih`;
+  }, [allLabel, allSelected, emptyLabel, options, values]);
+
+  function toggleValue(val: string) {
+    if (values.includes(val)) {
+      onChange(values.filter((v) => v !== val));
+    } else {
+      onChange([...values, val]);
+    }
+  }
+
+  return (
+    <div ref={rootRef} className={cx("relative", className)}>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className={cx(
+          "wb-input flex items-center justify-between gap-2 px-3 text-left",
+          mono && "font-mono",
+          open && "border-[var(--acc)]"
+        )}
+      >
+        <span
+          className={cx(
+            "truncate",
+            values.length === 0 && "text-[var(--mute)]"
+          )}
+        >
+          {summary}
+        </span>
+        <ChevronDown
+          className={cx(
+            "h-4 w-4 shrink-0 text-[var(--mute)] transition-transform duration-150",
+            open && "rotate-180 text-[var(--acc)]"
+          )}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <div className="wb-popover wb-fade absolute left-0 right-0 top-[calc(100%+5px)] z-40 overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[var(--line)] px-2.5 py-1.5 text-[11.5px]">
+            <button
+              type="button"
+              onClick={() => onChange(options.map((o) => o.value))}
+              className="cursor-pointer font-medium text-[var(--acc)] hover:underline"
+            >
+              Pilih semua
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange([])}
+              className="cursor-pointer text-[var(--mute)] hover:text-[var(--ink)]"
+            >
+              Kosongkan
+            </button>
+          </div>
+
+          {options.length > 6 && (
+            <div className="border-b border-[var(--line)] p-1.5">
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--mute)]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari..."
+                  className="w-full rounded-md border border-[var(--line)] bg-[var(--bg)] py-1 pl-7 pr-2 text-[12.5px] text-[var(--ink)] outline-none focus:border-[var(--acc)]"
+                />
+              </div>
+            </div>
+          )}
+
+          <div role="listbox" className="max-h-52 overflow-y-auto p-1">
+            {filteredOptions.length > 0 ? (
+              filteredOptions.map((opt) => {
+                const checked = values.includes(opt.value);
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={checked}
+                    onClick={() => toggleValue(opt.value)}
+                    className={cx(
+                      "flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors",
+                      mono && "font-mono",
+                      checked
+                        ? "bg-[var(--acc-soft)] text-[var(--ink)]"
+                        : "text-[var(--ink)] hover:bg-[var(--bg-elevated)]"
+                    )}
+                  >
+                    <span
+                      className={cx(
+                        "grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors",
+                        checked
+                          ? "border-[var(--acc)] bg-[var(--acc)] text-[var(--acc-ink)]"
+                          : "border-[var(--line)] bg-[var(--bg)]"
+                      )}
+                    >
+                      {checked && <Check className="h-3 w-3" aria-hidden="true" />}
+                    </span>
+                    <span className="truncate">{opt.label}</span>
+                  </button>
+                );
+              })
+            ) : (
+              <p className="px-2 py-3 text-center text-[12px] text-[var(--mute)]">
+                Tidak ada hasil
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -128,14 +410,20 @@ export function SegTabs<T extends string>({
   onChange,
   options,
   label,
+  fullWidth = false,
 }: {
   value: T;
   onChange: (next: T) => void;
   options: ReadonlyArray<{ value: T; label: string; icon?: LucideIcon }>;
   label: string;
+  fullWidth?: boolean;
 }) {
   return (
-    <div className="wb-seg mb-4" role="group" aria-label={label}>
+    <div
+      className={cx("wb-seg mb-4", fullWidth && "w-full")}
+      role="group"
+      aria-label={label}
+    >
       {options.map((option) => {
         const Icon = option.icon;
         return (
@@ -143,7 +431,10 @@ export function SegTabs<T extends string>({
             key={option.value}
             type="button"
             aria-pressed={value === option.value}
-            className={value === option.value ? "on" : ""}
+            className={cx(
+              value === option.value && "on",
+              fullWidth && "flex-1 justify-center"
+            )}
             onClick={() => onChange(option.value)}
           >
             {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
@@ -156,7 +447,6 @@ export function SegTabs<T extends string>({
 }
 
 export function KpiCard({
-  icon: Icon,
   label,
   value,
   unit,
@@ -170,24 +460,19 @@ export function KpiCard({
 }) {
   return (
     <div className="wb-kpi">
-      <div className="flex items-center gap-1.5">
-        {Icon && (
-          <Icon className="h-3.5 w-3.5 text-[var(--acc)]" aria-hidden="true" />
-        )}
-        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)]">
-          {label}
-        </span>
-      </div>
-      <b className="mt-1.5 block text-[22px] font-semibold leading-none tabular-nums">
+      <span className="block text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--mute)]">
+        {label}
+      </span>
+      <b className="mt-1.5 block text-[21px] font-semibold leading-none tracking-tight tabular-nums">
         {value}
         {unit && (
-          <span className="ml-1 text-[13px] font-normal text-[var(--mute)]">
+          <span className="ml-1 text-[12.5px] font-normal text-[var(--mute)]">
             {unit}
           </span>
         )}
       </b>
       {sub && (
-        <span className="mt-2 block text-[12px] leading-snug text-[var(--mute)]">
+        <span className="mt-2 block text-[11.5px] leading-snug text-[var(--mute)]">
           {sub}
         </span>
       )}
@@ -281,10 +566,10 @@ export function EmptyPanel({
 }) {
   return (
     <div className={cx("wb-empty", className)}>
-      <EmptyStateArt className="mx-auto h-20 w-auto text-[var(--acc)]" />
+      <EmptyStateArt className="mx-auto h-16 w-auto text-[var(--acc)]" />
       <p className="mt-3 text-[14px] font-medium">{title}</p>
       {description && (
-        <p className="mx-auto mt-1 max-w-[52ch] text-[13px] leading-snug text-[var(--mute)]">
+        <p className="mx-auto mt-1 max-w-[44ch] text-[13px] leading-snug text-[var(--mute)]">
           {description}
         </p>
       )}

@@ -1,7 +1,7 @@
 "use client";
 
 import type { Config, Data, Layout } from "plotly.js-dist-min";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface PlotlyChartProps {
   data: Data[];
@@ -21,6 +21,23 @@ export function PlotlyChart({
   className = "",
 }: PlotlyChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const updateCompact = () => {
+      setCompact(el.clientWidth > 0 && el.clientWidth < 500);
+    };
+    updateCompact();
+
+    const ro = new ResizeObserver(() => {
+      updateCompact();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -29,13 +46,19 @@ export function PlotlyChart({
 
     let plotlyInstance: typeof import("plotly.js-dist-min") | null = null;
     let observer: ResizeObserver | null = null;
+    let rafId: number | null = null;
 
     const isDark = theme === "dark";
     const cardBg = isDark ? "#121e33" : "#ffffff";
     const gridColor = isDark ? "#21324d" : "#e2eaf4";
     const lineColor = isDark ? "#2d4263" : "#cbd8ea";
     const fontColor = isDark ? "#cbd9ec" : "#334155";
-    const legendBg = isDark ? "rgba(18,30,51,0.88)" : "rgba(255,255,255,0.9)";
+    const legendBg = isDark ? "rgba(18,30,51,0.9)" : "rgba(255,255,255,0.92)";
+
+    const effectiveHeight = compact ? Math.min(height, 280) : height;
+    const defaultMargin = compact
+      ? { l: 46, r: 10, t: 28, b: 40 }
+      : { l: 54, r: 16, t: 24, b: 44 };
 
     import("plotly.js-dist-min").then((Plotly) => {
       if (!active || !containerRef.current) return;
@@ -43,18 +66,16 @@ export function PlotlyChart({
 
       const mergedLayout: Partial<Layout> = {
         autosize: true,
-        height,
-        margin: { l: 54, r: 16, t: 32, b: 44 },
+        height: effectiveHeight,
         paper_bgcolor: cardBg,
         plot_bgcolor: cardBg,
         font: {
           family: "var(--font-schibsted), system-ui, sans-serif",
-          size: 12,
+          size: compact ? 11 : 12,
           color: fontColor,
         },
-        // Caller layout wins over defaults, but axis/legend styling is always merged
-        // (spreading `layout` last would otherwise drop grid/zeroline colours).
         ...layout,
+        margin: compact ? defaultMargin : (layout?.margin ?? defaultMargin),
         xaxis: {
           gridcolor: gridColor,
           zerolinecolor: lineColor,
@@ -73,7 +94,16 @@ export function PlotlyChart({
           bgcolor: legendBg,
           bordercolor: lineColor,
           borderwidth: 1,
-          font: { size: 11 },
+          font: { size: compact ? 10 : 11 },
+          ...(compact
+            ? {
+                orientation: "h",
+                x: 0,
+                xanchor: "left",
+                y: 1.14,
+                yanchor: "bottom",
+              }
+            : {}),
           ...(layout?.legend ?? {}),
         },
       };
@@ -81,33 +111,65 @@ export function PlotlyChart({
       const mergedConfig: Partial<Config> = {
         responsive: true,
         displaylogo: false,
-        modeBarButtonsToRemove: ["lasso2d", "select2d"],
+        displayModeBar: compact ? false : "hover",
+        modeBarButtonsToRemove: [
+          "lasso2d",
+          "select2d",
+          "autoScale2d",
+          "toggleSpikelines",
+        ],
         ...config,
       };
 
-      Plotly.react(containerRef.current, data, mergedLayout, mergedConfig);
+      try {
+        Plotly.react(containerRef.current, data, mergedLayout, mergedConfig);
+      } catch {
+        // Ignore transient render errors if container is detaching.
+      }
 
       observer = new ResizeObserver(() => {
-        if (containerRef.current && plotlyInstance) {
-          plotlyInstance.Plots.resize(containerRef.current);
-        }
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => {
+          const target = containerRef.current;
+          if (
+            !active ||
+            !target ||
+            !plotlyInstance ||
+            target.clientWidth === 0 ||
+            target.clientHeight === 0
+          ) {
+            return;
+          }
+          try {
+            plotlyInstance.Plots.resize(target);
+          } catch {
+            // Ignore resize errors on detached/hidden nodes.
+          }
+        });
       });
       observer.observe(containerRef.current);
     });
 
     return () => {
       active = false;
+      if (rafId !== null) cancelAnimationFrame(rafId);
       observer?.disconnect();
       if (el && plotlyInstance) {
-        plotlyInstance.purge(el);
+        try {
+          plotlyInstance.purge(el);
+        } catch {
+          // Ignore purge errors on already-removed nodes.
+        }
       }
     };
-  }, [data, layout, config, height, theme]);
+  }, [data, layout, config, height, theme, compact]);
+
+  const minHeight = compact ? Math.min(height, 280) : height;
 
   return (
     <div
       ref={containerRef}
-      style={{ minHeight: `${height}px` }}
+      style={{ minHeight: `${minHeight}px` }}
       className={`w-full overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--card)] ${className}`}
     />
   );
