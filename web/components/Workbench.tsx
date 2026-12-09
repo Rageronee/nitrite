@@ -196,16 +196,18 @@ export function Workbench() {
         <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 py-2 sm:px-6 lg:px-8">
           {STEPS.map((s) => {
             const on = step === s.id;
-            const done = s.id < step && canEnter[s.id];
-            const disabled = !canEnter[s.id];
+            const unlocked = canEnter[s.id];
+            const done = s.id < step && unlocked;
             const Icon = s.icon;
             return (
               <button
                 key={s.id}
                 type="button"
-                disabled={disabled}
+                disabled={!unlocked}
                 aria-current={on ? "step" : undefined}
-                aria-label={`Langkah ${s.id + 1}: ${s.label}`}
+                aria-label={`Langkah ${s.id + 1}: ${s.label}${
+                  unlocked ? "" : " (terkunci)"
+                }`}
                 onClick={() => {
                   setStep(s.id);
                   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -213,7 +215,9 @@ export function Workbench() {
                 className={`flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-[14px] transition disabled:cursor-not-allowed disabled:opacity-40 ${
                   on
                     ? "bg-[var(--acc-soft)] font-medium text-[var(--ink)]"
-                    : "bg-transparent text-[var(--mute)] hover:bg-[var(--bg)]"
+                    : unlocked
+                      ? "bg-transparent text-[var(--ink)] hover:bg-[var(--bg)]"
+                      : "bg-transparent text-[var(--mute)]"
                 }`}
               >
                 <span
@@ -222,8 +226,10 @@ export function Workbench() {
                     on
                       ? "border-[var(--acc)] bg-[var(--acc)] text-[var(--acc-ink)]"
                       : done
-                        ? "border-[var(--acc)] text-[var(--acc)]"
-                        : "border-[var(--line)]"
+                        ? "border-[var(--acc)] bg-[var(--acc-soft)] text-[var(--acc)]"
+                        : unlocked
+                          ? "border-[var(--acc)] text-[var(--acc)]"
+                          : "border-[var(--line)]"
                   }`}
                 >
                   <Icon className="h-[15px] w-[15px]" />

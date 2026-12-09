@@ -256,6 +256,8 @@ body {
 }
 
 .wb-table-wrap {
+  min-width: 0;
+  max-width: 100%;
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 10px;

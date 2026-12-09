@@ -46,7 +46,7 @@ export function Card({
   children: ReactNode;
   className?: string;
 }) {
-  return <section className={cx("wb-card", className)}>{children}</section>;
+  return <section className={cx("wb-card min-w-0", className)}>{children}</section>;
 }
 
 export function CardHeader({

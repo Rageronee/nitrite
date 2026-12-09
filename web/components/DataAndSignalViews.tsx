@@ -613,7 +613,8 @@ export function SignalStepView({
 
             <p className="mt-4 text-[12px] leading-snug text-[var(--mute)]">
               Menampilkan {filteredCurves.length} kurva (maks. 24). Warna biru
-              menunjukkan konsentrasi.
+              menunjukkan konsentrasi; arahkan kursor ke kurva untuk melihat
+              curve_id dan nilai tepatnya.
             </p>
           </Card>
 
@@ -621,7 +622,7 @@ export function SignalStepView({
             <CardHeader
               icon={Activity}
               title="Voltammogram"
-              description="Potensial versus arus untuk kurva terpilih."
+              description="Potensial versus arus. Warna biru = konsentrasi; arahkan kursor ke kurva untuk curve_id."
             />
             <PlotlyChart
               data={cvTraces}
@@ -631,6 +632,7 @@ export function SignalStepView({
                 margin: { l: 56, r: 16, t: 16, b: 48 },
                 xaxis: { title: { text: "Potensial (V)" } },
                 yaxis: { title: { text: "Arus (µA)" } },
+                showlegend: false,
               }}
             />
           </Card>
