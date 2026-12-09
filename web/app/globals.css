@@ -13,6 +13,10 @@
   --warn: #8a5a00;
   --warnbg: #fdf3dc;
   --ok: #0284c7;
+  --ok-bg: #e6f5fd;
+  --danger: #b42318;
+  --danger-bg: #fef3f2;
+  --shadow-sm: 0 1px 2px rgba(15, 28, 46, 0.06);
   color-scheme: light;
 }
 
@@ -29,6 +33,10 @@
   --warn: #f0c66a;
   --warnbg: #2b220d;
   --ok: #38bdf8;
+  --ok-bg: #0d2736;
+  --danger: #fca5a5;
+  --danger-bg: #331418;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   color-scheme: dark;
 }
 
@@ -51,24 +59,50 @@ body {
   font-size: 15px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Workbench UI primitives matching reference design in Shades of Blue */
+/* ---------------------------------------------------------------------------
+   Workbench primitives (Shade of Blue)
+   Kept in the components layer so Tailwind utilities (spacing, sizes) can
+   still override individual properties per instance.
+--------------------------------------------------------------------------- */
+
+@layer components {
 .wb-card {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 20px;
+  padding: clamp(16px, 2.1vw, 22px);
+  box-shadow: var(--shadow-sm);
+}
+
+.wb-icon-badge {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--acc-soft);
+  color: var(--acc);
+}
+
+.wb-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mute);
 }
 
 .wb-input,
 .wb-select {
   width: 100%;
-  padding: 9px 11px;
+  min-height: 40px;
+  padding: 8px 11px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--bg);
@@ -78,7 +112,8 @@ body {
 
 .wb-input:focus-visible,
 .wb-select:focus-visible,
-.wb-btn:focus-visible {
+.wb-btn:focus-visible,
+.wb-seg button:focus-visible {
   outline: 2px solid var(--acc);
   outline-offset: 2px;
 }
@@ -88,6 +123,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-height: 40px;
   background: var(--acc);
   color: var(--acc-ink);
   border: 0;
@@ -96,7 +132,7 @@ body {
   font-weight: 500;
   font-size: 14px;
   cursor: pointer;
-  transition: background-color 0.15s ease, opacity 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
 }
 
 .wb-btn:hover:not(:disabled) {
@@ -119,15 +155,30 @@ body {
   border-color: var(--acc);
 }
 
+.wb-btn.wb-btn-sm {
+  min-height: 30px;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
 .wb-seg {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 9px;
   padding: 3px;
+  scrollbar-width: thin;
 }
 
 .wb-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 40px;
   border: 0;
   background: transparent;
   padding: 6px 14px;
@@ -135,7 +186,8 @@ body {
   cursor: pointer;
   font-size: 14px;
   color: var(--mute);
-  transition: all 0.15s ease;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .wb-seg button.on {
@@ -145,7 +197,133 @@ body {
   box-shadow: 0 0 0 1px var(--line);
 }
 
-.wb-kpi-item {
+.wb-kpi {
+  min-width: 0;
+  border: 1px solid var(--line);
   border-left: 2px solid var(--acc);
-  padding-left: 12px;
+  border-radius: 10px;
+  background: var(--card);
+  padding: 12px 14px;
+}
+
+.wb-empty {
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  padding: clamp(24px, 4vw, 40px) 20px;
+  text-align: center;
+}
+
+.wb-note {
+  margin: 14px 0 0;
+  border-radius: 8px;
+  background: var(--warnbg);
+  color: var(--warn);
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.wb-note-info {
+  background: var(--acc-soft);
+  color: var(--acc);
+}
+
+.wb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12.5px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+.wb-chip-warn {
+  border-color: transparent;
+  background: var(--warnbg);
+  color: var(--warn);
+  font-weight: 500;
+  cursor: help;
+}
+
+.wb-chip-ok {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+  color: var(--acc);
+  font-weight: 500;
+}
+
+.wb-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  scrollbar-width: thin;
+}
+
+.wb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.wb-table th,
+.wb-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.wb-table th:first-child,
+.wb-table td:first-child {
+  text-align: left;
+}
+
+.wb-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+
+.wb-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.wb-table tbody tr:hover {
+  background: var(--acc-soft);
+}
+
+.wb-fade {
+  animation: wb-in 0.18s ease-out;
+}
+
+@keyframes wb-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@media (max-width: 640px) {
+  .wb-input,
+  .wb-select,
+  .wb-btn,
+  .wb-seg button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-fade {
+    animation: none;
+  }
+}
 }
