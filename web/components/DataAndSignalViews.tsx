@@ -1,9 +1,35 @@
 "use client";
 
-import { ArrowRight, Upload } from "lucide-react";
+import {
+  Activity,
+  ArrowRight,
+  ChartLine,
+  Database,
+  Gauge,
+  Play,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Table2,
+  Upload,
+} from "lucide-react";
 import type { Data } from "plotly.js-dist-min";
 import { useMemo, useState } from "react";
 import { PlotlyChart } from "@/components/PlotlyChart";
+import {
+  ActionButton,
+  Card,
+  CardHeader,
+  Chip,
+  EmptyPanel,
+  ErrorNote,
+  Field,
+  KpiCard,
+  Note,
+  PageHeader,
+  SegTabs,
+  TableShell,
+} from "@/components/ui";
 import {
   generateSyntheticDataset,
   previewPreprocessing,
@@ -54,6 +80,28 @@ export function DataStepView({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [electrodeFilter, setElectrodeFilter] = useState("ALL");
+
+  const electrodes = useMemo(() => {
+    if (!dataset) return [];
+    return Array.from(new Set(dataset.curves.map((c) => c.electrode_id)));
+  }, [dataset]);
+
+  const filteredCurves = useMemo(() => {
+    if (!dataset) return [];
+    const needle = query.trim().toLowerCase();
+    return dataset.curves.filter((curve) => {
+      const matchesElectrode =
+        electrodeFilter === "ALL" || curve.electrode_id === electrodeFilter;
+      const matchesQuery =
+        needle === "" ||
+        curve.curve_id.toLowerCase().includes(needle) ||
+        curve.electrode_id.toLowerCase().includes(needle);
+      return matchesElectrode && matchesQuery;
+    });
+  }, [dataset, electrodeFilter, query]);
 
   async function handleGenerate() {
     setLoading(true);
@@ -68,6 +116,7 @@ export function DataStepView({
         n_points_per_half: nPointsPerHalf,
         noise_std_a: 1.5e-6,
       });
+      setFileName(null);
       onDatasetLoaded(ds);
     } catch (err) {
       setError(
@@ -83,8 +132,10 @@ export function DataStepView({
     setError(null);
     try {
       const ds = await validateUploadedDataset(file);
+      setFileName(file.name);
       onDatasetLoaded(ds);
     } catch (err) {
+      setFileName(null);
       setError(err instanceof Error ? err.message : "Validasi berkas gagal.");
     } finally {
       setLoading(false);
@@ -93,43 +144,41 @@ export function DataStepView({
 
   return (
     <div>
-      <h1 className="text-[22px] font-semibold tracking-tight">Data</h1>
-      <p className="mb-5 mt-1 text-[15px] text-[var(--mute)]">
-        Muat data untuk memulai. Semua diproses di memori, tidak disimpan ke disk.
-      </p>
+      <PageHeader
+        icon={Database}
+        title="Data"
+        description="Muat data untuk memulai. Semua diproses di memori dan tidak disimpan ke disk."
+      />
 
-      <div className="wb-card">
-        <div className="wb-seg mb-4">
-          <button
-            type="button"
-            className={sourceTab === "gen" ? "on" : ""}
-            onClick={() => setSourceTab("gen")}
-          >
-            Data sintetis
-          </button>
-          <button
-            type="button"
-            className={sourceTab === "csv" ? "on" : ""}
-            onClick={() => setSourceTab("csv")}
-          >
-            Unggah CSV atau TSV
-          </button>
-        </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+        <Card>
+          <CardHeader
+            icon={Sparkles}
+            title="Sumber data"
+            description="Generator sintetis untuk uji alur, atau unggah berkas CSV/TSV internal."
+          />
 
-        {sourceTab === "gen" ? (
-          <div>
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="grid min-w-[120px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-                <span>Seed</span>
+          <SegTabs
+            label="Sumber data"
+            value={sourceTab}
+            onChange={setSourceTab}
+            options={[
+              { value: "gen", label: "Data sintetis", icon: Sparkles },
+              { value: "csv", label: "Unggah CSV/TSV", icon: Upload },
+            ]}
+          />
+
+          {sourceTab === "gen" ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Seed">
                 <input
                   type="number"
                   value={seed}
                   onChange={(e) => setSeed(Number(e.target.value))}
                   className="wb-input font-mono"
                 />
-              </label>
-              <label className="grid min-w-[120px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-                <span>Elektroda</span>
+              </Field>
+              <Field label="Elektroda" hint="2–20 elektroda sintetis.">
                 <input
                   type="number"
                   min={2}
@@ -138,174 +187,237 @@ export function DataStepView({
                   onChange={(e) => setNElectrodes(Number(e.target.value))}
                   className="wb-input font-mono"
                 />
-              </label>
-              <button
-                type="button"
-                onClick={handleGenerate}
-                disabled={loading}
-                className="wb-btn"
-              >
-                {loading ? "Memproses..." : "Buat dataset"}
-              </button>
-            </div>
-
-            <details className="mt-3.5">
-              <summary className="cursor-pointer text-[14px] text-[var(--mute)]">
-                Pengaturan lanjutan
-              </summary>
-              <div className="mt-3 flex flex-wrap items-end gap-3">
-                <label className="grid min-w-[120px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-                  <span>Batch</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={10}
-                    value={nBatches}
-                    onChange={(e) => setNBatches(Number(e.target.value))}
-                    className="wb-input font-mono"
-                  />
-                </label>
-                <label className="grid min-w-[140px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-                  <span>Titik per half-scan</span>
-                  <input
-                    type="number"
-                    min={15}
-                    max={300}
-                    value={nPointsPerHalf}
-                    onChange={(e) => setNPointsPerHalf(Number(e.target.value))}
-                    className="wb-input font-mono"
-                  />
-                </label>
+              </Field>
+              <Field label="Batch" hint="1–10 batch fisik.">
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={nBatches}
+                  onChange={(e) => setNBatches(Number(e.target.value))}
+                  className="wb-input font-mono"
+                />
+              </Field>
+              <Field label="Titik per half-scan" hint="15–300 titik.">
+                <input
+                  type="number"
+                  min={15}
+                  max={300}
+                  value={nPointsPerHalf}
+                  onChange={(e) => setNPointsPerHalf(Number(e.target.value))}
+                  className="wb-input font-mono"
+                />
+              </Field>
+              <div className="sm:col-span-2">
+                <ActionButton
+                  onClick={handleGenerate}
+                  loading={loading}
+                  icon={Sparkles}
+                  fullWidth
+                >
+                  Buat dataset
+                </ActionButton>
+                <p className="mt-2 text-[12px] leading-snug text-[var(--mute)]">
+                  Konsentrasi tetap 0–100 µM (6 level, 1 replikasi). Data
+                  sintetis hanya untuk uji alur kerja.
+                </p>
               </div>
-            </details>
-          </div>
-        ) : (
-          <label
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragOver(true);
-            }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragOver(false);
-              const f = e.dataTransfer.files?.[0];
-              if (f) void processFile(f);
-            }}
-            className={`flex cursor-pointer flex-col items-center justify-center rounded-[10px] border-[1.5px] border-dashed px-6 py-9 text-center transition ${
-              dragOver
-                ? "border-[var(--acc)] bg-[var(--acc-soft)]"
-                : "border-[var(--line)] hover:border-[var(--acc)]"
-            }`}
-          >
-            <Upload className="mb-2 h-5 w-5 text-[var(--acc)]" />
-            <span className="text-[14px] text-[var(--ink)]">
-              {loading
-                ? "Memvalidasi skema berkas..."
-                : "Seret berkas ke sini atau klik untuk memilih (.csv / .tsv)"}
-            </span>
-            <small className="mt-1 font-mono text-[12px] text-[var(--mute)]">
-              Kolom wajib: curve_id, electrode_id, batch_id, potential_v,
-              current_a, concentration_uM, data_origin
-            </small>
-            <input
-              type="file"
-              accept=".csv,.tsv,.txt"
-              disabled={loading}
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void processFile(f);
-                e.target.value = "";
-              }}
-              className="hidden"
+            </div>
+          ) : (
+            <div>
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) void processFile(f);
+                }}
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-[10px] border-[1.5px] border-dashed px-6 py-8 text-center transition ${
+                  dragOver
+                    ? "border-[var(--acc)] bg-[var(--acc-soft)]"
+                    : "border-[var(--line)] hover:border-[var(--acc)]"
+                }`}
+              >
+                <Upload className="mb-2 h-5 w-5 text-[var(--acc)]" />
+                <span className="text-[14px] text-[var(--ink)]">
+                  {loading
+                    ? "Memvalidasi skema berkas..."
+                    : "Seret berkas ke sini atau klik untuk memilih (.csv / .tsv)"}
+                </span>
+                <small className="mt-1 max-w-[48ch] font-mono text-[11.5px] leading-snug text-[var(--mute)]">
+                  Kolom wajib: curve_id, electrode_id, batch_id, potential_v,
+                  current_a, concentration_uM, data_origin
+                </small>
+                <input
+                  type="file"
+                  accept=".csv,.tsv,.txt"
+                  disabled={loading}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void processFile(f);
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                />
+              </label>
+              {fileName && (
+                <p
+                  className="mt-2 truncate font-mono text-[12px] text-[var(--mute)]"
+                  title={fileName}
+                >
+                  Berkas: {fileName}
+                </p>
+              )}
+            </div>
+          )}
+
+          <ErrorNote message={error} />
+        </Card>
+
+        {dataset ? (
+          <Card>
+            <CardHeader
+              icon={Table2}
+              title="Ringkasan dataset"
+              description={`${dataset.summary.n_rows.toLocaleString("id-ID")} baris observasi dalam sesi memori aktif.`}
+              actions={
+                <Chip tone={dataset.is_synthetic ? "warn" : "ok"}>
+                  {dataset.is_synthetic
+                    ? "SYNTHETIC · TEST ONLY"
+                    : dataset.summary.data_origin}
+                </Chip>
+              }
             />
-          </label>
-        )}
 
-        {error && (
-          <div className="mt-4 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-[13px] text-rose-800">
-            {error}
-          </div>
-        )}
-      </div>
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <KpiCard
+                icon={ChartLine}
+                label="Kurva"
+                value={dataset.summary.n_curves}
+              />
+              <KpiCard
+                icon={Activity}
+                label="Elektroda"
+                value={dataset.summary.n_electrodes}
+              />
+              <KpiCard
+                icon={Database}
+                label="Batch"
+                value={dataset.summary.n_batches}
+              />
+              <KpiCard
+                icon={Gauge}
+                label="Konsentrasi"
+                value={`${dataset.summary.concentration_min_uM}–${dataset.summary.concentration_max_uM}`}
+                unit="µM"
+              />
+            </div>
 
-      {dataset && (
-        <div className="wb-card mt-4">
-          <div className="flex flex-wrap gap-7">
-            <div className="grid">
-              <b className="text-[20px] font-semibold tabular-nums">
-                {dataset.summary.n_curves}
-              </b>
-              <span className="text-[13px] text-[var(--mute)]">kurva</span>
-            </div>
-            <div className="grid">
-              <b className="text-[20px] font-semibold tabular-nums">
-                {dataset.summary.n_electrodes}
-              </b>
-              <span className="text-[13px] text-[var(--mute)]">elektroda</span>
-            </div>
-            <div className="grid">
-              <b className="text-[20px] font-semibold tabular-nums">
-                {dataset.summary.n_batches}
-              </b>
-              <span className="text-[13px] text-[var(--mute)]">batch</span>
-            </div>
-            <div className="grid">
-              <b className="text-[20px] font-semibold tabular-nums">
-                {dataset.summary.concentration_min_uM} sampai{" "}
-                {dataset.summary.concentration_max_uM}
-              </b>
-              <span className="text-[13px] text-[var(--mute)]">µM</span>
-            </div>
-          </div>
+            {dataset.is_synthetic && (
+              <Note>
+                Data sintetis hanya untuk menguji pipeline. Jangan dipakai
+                untuk klaim akurasi model atau memilih metode terbaik.
+              </Note>
+            )}
 
-          <details className="mt-4">
-            <summary className="cursor-pointer text-[14px] text-[var(--mute)]">
-              Lihat daftar kurva ({dataset.curves.length})
-            </summary>
-            <div className="mt-3 max-h-[260px] overflow-auto">
-              <table className="w-full border-collapse text-[13px] tabular-nums">
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+              <Field label="Cari kurva" className="flex-1">
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mute)]"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="curve_id atau elektroda"
+                    className="wb-input pl-9"
+                  />
+                </div>
+              </Field>
+              <Field label="Elektroda" className="sm:w-44">
+                <select
+                  value={electrodeFilter}
+                  onChange={(e) => setElectrodeFilter(e.target.value)}
+                  className="wb-select font-mono"
+                >
+                  <option value="ALL">Semua</option>
+                  {electrodes.map((electrode) => (
+                    <option key={electrode} value={electrode}>
+                      {electrode}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+
+            <div className="mb-2 mt-3 flex items-center justify-between gap-3 text-[12px] text-[var(--mute)]">
+              <span>
+                Menampilkan {filteredCurves.length} dari {dataset.curves.length}{" "}
+                kurva
+              </span>
+              {(query !== "" || electrodeFilter !== "ALL") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setElectrodeFilter("ALL");
+                  }}
+                  className="cursor-pointer font-medium text-[var(--acc)] hover:underline"
+                >
+                  Reset filter
+                </button>
+              )}
+            </div>
+
+            {filteredCurves.length > 0 ? (
+              <TableShell maxHeightClass="max-h-72">
                 <thead>
-                  <tr className="border-b border-[var(--line)] text-[var(--mute)]">
-                    <th className="py-1.5 pr-2 text-left font-medium">Kurva</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Elektroda</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Batch</th>
-                    <th className="px-2 py-1.5 text-right font-medium">
-                      Konsentrasi (µM)
-                    </th>
-                    <th className="py-1.5 pl-2 text-right font-medium">Titik</th>
+                  <tr>
+                    <th>Kurva</th>
+                    <th>Elektroda</th>
+                    <th>Batch</th>
+                    <th>Konsentrasi (µM)</th>
+                    <th>Titik</th>
                   </tr>
                 </thead>
-                <tbody className="font-mono">
-                  {dataset.curves.map((c) => (
-                    <tr
-                      key={c.curve_id}
-                      className="border-b border-[var(--line)]"
-                    >
-                      <td className="py-1.5 pr-2 text-left">{c.curve_id}</td>
-                      <td className="px-2 py-1.5 text-right">{c.electrode_id}</td>
-                      <td className="px-2 py-1.5 text-right">{c.batch_id}</td>
-                      <td className="px-2 py-1.5 text-right">
-                        {c.concentration_uM.toFixed(1)}
-                      </td>
-                      <td className="py-1.5 pl-2 text-right">
-                        {c.potential_v.length}
-                      </td>
+                <tbody className="font-mono text-[12.5px]">
+                  {filteredCurves.map((curve) => (
+                    <tr key={curve.curve_id}>
+                      <td>{curve.curve_id}</td>
+                      <td>{curve.electrode_id}</td>
+                      <td>{curve.batch_id}</td>
+                      <td>{curve.concentration_uM.toFixed(1)}</td>
+                      <td>{curve.potential_v.length}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
-          </details>
+              </TableShell>
+            ) : (
+              <p className="rounded-lg border border-dashed border-[var(--line)] px-4 py-6 text-center text-[13px] text-[var(--mute)]">
+                Tidak ada kurva yang cocok dengan filter.
+              </p>
+            )}
 
-          <div className="mt-4">
-            <button type="button" onClick={onNext} className="wb-btn">
-              Lanjut ke sinyal
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
+            <div className="mt-4 flex justify-end">
+              <ActionButton onClick={onNext} icon={ArrowRight} iconAfter>
+                Lanjut ke sinyal
+              </ActionButton>
+            </div>
+          </Card>
+        ) : (
+          <EmptyPanel
+            title="Belum ada dataset"
+            description="Buat dataset sintetis atau unggah berkas CSV/TSV. Ringkasan dan daftar kurva akan muncul di sini."
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -368,8 +480,16 @@ export function SignalStepView({
 
   if (!dataset) {
     return (
-      <div className="wb-card py-12 text-center text-[var(--mute)]">
-        Muat dataset terlebih dahulu pada langkah 1 (Data).
+      <div>
+        <PageHeader
+          icon={Activity}
+          title="Sinyal"
+          description="Eksplorasi voltammogram dan koreksi baseline per kurva."
+        />
+        <EmptyPanel
+          title="Dataset belum dimuat"
+          description="Kembali ke langkah 1 untuk membuat atau mengunggah dataset terlebih dahulu."
+        />
       </div>
     );
   }
@@ -433,179 +553,195 @@ export function SignalStepView({
 
   return (
     <div>
-      <h1 className="text-[22px] font-semibold tracking-tight">Sinyal</h1>
-      <p className="mb-4 mt-1 text-[15px] text-[var(--mute)]">
-        {sigTab === "cv"
-          ? "Seret untuk zoom, klik dua kali untuk reset."
-          : "Koreksi baseline per kurva, tanpa belajar statistik antar sampel."}
-      </p>
+      <PageHeader
+        icon={Activity}
+        title="Sinyal"
+        description={
+          sigTab === "cv"
+            ? "Seret untuk zoom, klik dua kali untuk reset."
+            : "Koreksi baseline per kurva, tanpa belajar statistik antar sampel."
+        }
+      />
 
-      <div className="wb-seg mb-4">
-        <button
-          type="button"
-          className={sigTab === "cv" ? "on" : ""}
-          onClick={() => setSigTab("cv")}
-        >
-          Voltammogram
-        </button>
-        <button
-          type="button"
-          className={sigTab === "pre" ? "on" : ""}
-          onClick={() => setSigTab("pre")}
-        >
-          Preprocessing
-        </button>
-      </div>
+      <SegTabs
+        label="Tampilan sinyal"
+        value={sigTab}
+        onChange={setSigTab}
+        options={[
+          { value: "cv", label: "Voltammogram", icon: ChartLine },
+          { value: "pre", label: "Preprocessing", icon: SlidersHorizontal },
+        ]}
+      />
 
       {sigTab === "cv" ? (
-        <div className="wb-card">
-          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-            <label className="grid max-w-[220px] gap-1 text-[13px] text-[var(--mute)]">
-              <span>Elektroda</span>
+        <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+          <Card>
+            <CardHeader
+              icon={SlidersHorizontal}
+              title="Filter tampilan"
+              description="Batasi kurva yang digambar pada chart."
+            />
+            <Field label="Elektroda">
               <select
                 value={selectedElectrode}
                 onChange={(e) => setSelectedElectrode(e.target.value)}
                 className="wb-select font-mono"
               >
                 <option value="ALL">Semua</option>
-                {electrodes.map((el) => (
-                  <option key={el} value={el}>
-                    {el}
+                {electrodes.map((electrode) => (
+                  <option key={electrode} value={electrode}>
+                    {electrode}
                   </option>
                 ))}
               </select>
-            </label>
-            <span className="text-[12px] text-[var(--mute)]">
-              Menampilkan {filteredCurves.length} kurva
-            </span>
-          </div>
+            </Field>
 
-          <PlotlyChart
-            data={cvTraces}
-            height={380}
-            theme={theme}
-            layout={{
-              xaxis: { title: { text: "Potensial (V)" } },
-              yaxis: { title: { text: "Arus (µA)" } },
-            }}
-          />
-
-          <div className="mt-3 flex items-center gap-2.5 text-[13px] text-[var(--mute)]">
-            <span>{dataset.summary.concentration_min_uM} µM</span>
-            <i
-              className="h-1.5 w-28 rounded-full"
-              style={{
-                background:
-                  "linear-gradient(90deg, #93c5fd 0%, #3b82f6 50%, #1e3a8a 100%)",
-              }}
-            />
-            <span>{dataset.summary.concentration_max_uM} µM</span>
-          </div>
-        </div>
-      ) : (
-        <div className="wb-card">
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="grid min-w-[180px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-              <span>Kurva</span>
-              <select
-                value={activeCurveId}
-                onChange={(e) => setCurveId(e.target.value)}
-                className="wb-select font-mono"
-              >
-                {dataset.curves.map((c) => (
-                  <option key={c.curve_id} value={c.curve_id}>
-                    {c.curve_id} ({c.concentration_uM} µM)
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid min-w-[120px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-              <span>Cabang</span>
-              <select
-                value={branch}
-                onChange={(e) => setBranch(e.target.value as BranchMode)}
-                className="wb-select font-mono"
-              >
-                <option value="forward">forward</option>
-                <option value="both">both</option>
-              </select>
-            </label>
-            <button
-              type="button"
-              onClick={handleRunPreview}
-              disabled={loading}
-              className="wb-btn"
-            >
-              {loading ? "Memproses..." : "Jalankan"}
-            </button>
-          </div>
-
-          <details className="mt-3.5">
-            <summary className="cursor-pointer text-[14px] text-[var(--mute)]">
-              Pengaturan lanjutan
-            </summary>
-            <div className="mt-3 flex flex-wrap items-end gap-3">
-              <label className="grid min-w-[120px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-                <span>Grid points</span>
-                <input
-                  type="number"
-                  min={20}
-                  max={400}
-                  value={nPoints}
-                  onChange={(e) => setNPoints(Number(e.target.value))}
-                  className="wb-input font-mono"
-                />
-              </label>
-              <label className="grid min-w-[140px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-                <span>airPLS lambda</span>
-                <input
-                  type="number"
-                  min={100}
-                  step={10000}
-                  value={airplsLam}
-                  onChange={(e) => setAirplsLam(Number(e.target.value))}
-                  className="wb-input font-mono"
-                />
-              </label>
-            </div>
-          </details>
-
-          {error && (
-            <div className="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-[13px] text-rose-800">
-              {error}
-            </div>
-          )}
-
-          {preview ? (
             <div className="mt-4">
-              <PlotlyChart
-                data={preTraces}
-                height={360}
-                theme={theme}
-                layout={{
-                  xaxis: { title: { text: "Potensial Grid (V)" } },
-                  yaxis: { title: { text: "Arus (µA)" } },
+              <span className="wb-label">Gradasi konsentrasi</span>
+              <div
+                className="mt-2 h-2 rounded-full"
+                style={{
+                  background:
+                    "linear-gradient(90deg, #93c5fd 0%, #3b82f6 50%, #1e3a8a 100%)",
                 }}
               />
-              <div className="mt-2.5 text-[13px] text-[var(--mute)]">
-                Abu: asli (resampled). Putus-putus: baseline airPLS. Biru:
-                terkoreksi.
+              <div className="mt-1.5 flex justify-between font-mono text-[12px] text-[var(--mute)]">
+                <span>{dataset.summary.concentration_min_uM} µM</span>
+                <span>{dataset.summary.concentration_max_uM} µM</span>
               </div>
             </div>
-          ) : (
-            <div className="mt-4 rounded-lg border border-dashed border-[var(--line)] py-10 text-center text-[13px] text-[var(--mute)]">
-              Klik <b>Jalankan</b> untuk membandingkan kurva sebelum dan sesudah
-              koreksi baseline <span className="font-mono">airPLS</span>.
+
+            <p className="mt-4 text-[12px] leading-snug text-[var(--mute)]">
+              Menampilkan {filteredCurves.length} kurva (maks. 24). Warna biru
+              menunjukkan konsentrasi.
+            </p>
+          </Card>
+
+          <Card>
+            <CardHeader
+              icon={Activity}
+              title="Voltammogram"
+              description="Potensial versus arus untuk kurva terpilih."
+            />
+            <PlotlyChart
+              data={cvTraces}
+              height={340}
+              theme={theme}
+              layout={{
+                margin: { l: 56, r: 16, t: 16, b: 48 },
+                xaxis: { title: { text: "Potensial (V)" } },
+                yaxis: { title: { text: "Arus (µA)" } },
+              }}
+            />
+          </Card>
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
+          <Card>
+            <CardHeader
+              icon={SlidersHorizontal}
+              title="Parameter preprocessing"
+              description="Diterapkan per kurva, bukan statistik lintas sampel."
+            />
+
+            <div className="grid gap-3">
+              <Field label="Kurva">
+                <select
+                  value={activeCurveId}
+                  onChange={(e) => setCurveId(e.target.value)}
+                  className="wb-select font-mono"
+                >
+                  {dataset.curves.map((c) => (
+                    <option key={c.curve_id} value={c.curve_id}>
+                      {c.curve_id} · {c.concentration_uM} µM
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Cabang">
+                <select
+                  value={branch}
+                  onChange={(e) => setBranch(e.target.value as BranchMode)}
+                  className="wb-select font-mono"
+                >
+                  <option value="forward">forward</option>
+                  <option value="both">both</option>
+                </select>
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Grid points">
+                  <input
+                    type="number"
+                    min={20}
+                    max={400}
+                    value={nPoints}
+                    onChange={(e) => setNPoints(Number(e.target.value))}
+                    className="wb-input font-mono"
+                  />
+                </Field>
+                <Field label="airPLS lambda">
+                  <input
+                    type="number"
+                    min={100}
+                    step={10000}
+                    value={airplsLam}
+                    onChange={(e) => setAirplsLam(Number(e.target.value))}
+                    className="wb-input font-mono"
+                  />
+                </Field>
+              </div>
+              <ActionButton
+                onClick={handleRunPreview}
+                loading={loading}
+                icon={Play}
+                fullWidth
+              >
+                Jalankan
+              </ActionButton>
             </div>
-          )}
+
+            <ErrorNote message={error} />
+          </Card>
+
+          <Card>
+            <CardHeader
+              icon={ChartLine}
+              title="Perbandingan baseline"
+              description="Abu: asli (resampled) • Putus-putus: baseline airPLS • Biru: terkoreksi."
+              actions={
+                preview ? <Chip tone="ok">{preview.curve_id}</Chip> : undefined
+              }
+            />
+            {preview ? (
+              <div>
+                <PlotlyChart
+                  data={preTraces}
+                  height={340}
+                  theme={theme}
+                  layout={{
+                    margin: { l: 56, r: 16, t: 16, b: 48 },
+                    xaxis: { title: { text: "Potensial Grid (V)" } },
+                    yaxis: { title: { text: "Arus (µA)" } },
+                  }}
+                />
+                <p className="mt-2 font-mono text-[12px] text-[var(--mute)]">
+                  Grid {preview.n_points} titik · cabang {preview.branch}
+                </p>
+              </div>
+            ) : (
+              <EmptyPanel
+                title="Belum ada pratinjau"
+                description="Atur parameter lalu klik Jalankan untuk membandingkan kurva sebelum dan sesudah koreksi baseline airPLS."
+              />
+            )}
+          </Card>
         </div>
       )}
 
-      <div className="mt-4">
-        <button type="button" onClick={onNext} className="wb-btn">
+      <div className="mt-4 flex justify-end">
+        <ActionButton onClick={onNext} icon={ArrowRight} iconAfter>
           Lanjut ke model
-          <ArrowRight className="h-4 w-4" />
-        </button>
+        </ActionButton>
       </div>
     </div>
   );
