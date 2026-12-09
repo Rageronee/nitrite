@@ -1,91 +1,46 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { DataStepView, SignalStepView } from "@/components/DataAndSignalViews";
 import {
-  Activity,
-  BarChart3,
-  Cpu,
-  Database,
-  History,
-  LayoutDashboard,
-  LineChart,
-  Sliders,
-} from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import {
-  CVVisualizationView,
-  DataExplorerView,
-  OverviewView,
-  PreprocessingView,
-} from "@/components/DataAndSignalViews";
-import {
-  ExperimentHistoryView,
-  ExplainabilityView,
-  ModelEvaluationView,
-  ModelTrainingView,
+  ModelStepView,
+  ResultsStepView,
 } from "@/components/ModelingAndExplainViews";
-import { ProvenanceBanner } from "@/components/ProvenanceBanner";
-import { API_BASE_URL, checkHealth } from "@/lib/api";
+import { checkHealth } from "@/lib/api";
 import type {
   DatasetResponse,
   ExperimentRunRecord,
   HealthResponse,
 } from "@/lib/types";
 
-const NAV_ITEMS = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "data", label: "Data Explorer", icon: Database },
-  { id: "cv", label: "CV Visualization", icon: LineChart },
-  { id: "preprocess", label: "Preprocessing", icon: Sliders },
-  { id: "train", label: "Model Training", icon: Cpu },
-  { id: "eval", label: "Model Evaluation", icon: Activity },
-  { id: "explain", label: "Explainability", icon: BarChart3 },
-  { id: "history", label: "Experiment History", icon: History },
+const STEPS = [
+  { id: 0, label: "Data" },
+  { id: 1, label: "Sinyal" },
+  { id: 2, label: "Model" },
+  { id: 3, label: "Hasil" },
 ] as const;
 
+const SYNTH_TOOLTIP =
+  "Data sintetis hanya untuk menguji pipeline. Jangan dipakai untuk klaim akurasi model atau memilih metode terbaik.";
+
 export function Workbench() {
-  const [activeTab, setActiveTab] = useState<string>("overview");
+  const [step, setStep] = useState<number>(0);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState<boolean>(true);
-  const [healthError, setHealthError] = useState<string | null>(null);
 
   const [dataset, setDataset] = useState<DatasetResponse | null>(null);
   const [runs, setRuns] = useState<ExperimentRunRecord[]>([]);
   const [activeRun, setActiveRun] = useState<ExperimentRunRecord | null>(null);
 
-  const refreshHealth = useCallback(async () => {
-    setHealthLoading(true);
-    setHealthError(null);
-    try {
-      const h = await checkHealth();
-      setHealth(h);
-    } catch (err) {
-      setHealth(null);
-      setHealthError(
-        err instanceof Error
-          ? `${err.message} (pastikan FastAPI berjalan atau tunggu cold start HF Spaces)`
-          : "Tidak dapat terhubung ke backend."
-      );
-    } finally {
-      setHealthLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     let active = true;
     checkHealth()
       .then((h) => {
-        if (!active) return;
-        setHealth(h);
-        setHealthError(null);
+        if (active) setHealth(h);
       })
-      .catch((err: unknown) => {
-        if (!active) return;
-        setHealth(null);
-        setHealthError(
-          err instanceof Error
-            ? `${err.message} (pastikan FastAPI berjalan atau tunggu cold start HF Spaces)`
-            : "Tidak dapat terhubung ke backend."
-        );
+      .catch(() => {
+        if (active) setHealth(null);
       })
       .finally(() => {
         if (active) setHealthLoading(false);
@@ -94,6 +49,12 @@ export function Workbench() {
       active = false;
     };
   }, []);
+
+  function toggleTheme() {
+    const next = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+  }
 
   function handleDatasetLoaded(ds: DatasetResponse) {
     setDataset(ds);
@@ -104,109 +65,153 @@ export function Workbench() {
     setActiveRun(record);
   }
 
+  const canEnter = [
+    true,
+    dataset !== null,
+    dataset !== null,
+    activeRun !== null,
+  ];
+
+  const isDone = [
+    dataset !== null,
+    dataset !== null && step > 1,
+    activeRun !== null,
+    false,
+  ];
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f8fa] text-slate-900 lg:flex-row">
-      <aside className="w-full shrink-0 border-b border-slate-200 bg-white lg:w-64 lg:border-b-0 lg:border-r">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <div className="font-mono text-xs font-bold uppercase tracking-wider text-blue-700">
-            NITRIT-CV-ML
-          </div>
-          <div className="mt-0.5 text-xs text-slate-600">
-            RGO Voltammetry Workbench
-          </div>
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
+      {/* Top Bar */}
+      <header className="flex flex-wrap items-center gap-3 border-b border-[var(--line)] bg-[var(--card)] px-[clamp(16px,4vw,32px)] py-3.5">
+        <div className="mr-auto font-semibold tracking-tight">
+          Nitrit CV
+          <small className="ml-2 font-normal text-[var(--mute)]">
+            Voltammetri RGO
+          </small>
         </div>
 
-        <nav className="flex gap-1 overflow-x-auto p-2 lg:flex-col lg:p-3">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`flex shrink-0 items-center gap-2.5 rounded px-3 py-2 text-left text-xs font-medium transition ${
-                  active
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-700 hover:bg-slate-100"
+        <span
+          title={dataset?.is_synthetic ? SYNTH_TOOLTIP : undefined}
+          className={`rounded-full px-2.5 py-0.5 text-[13px] ${
+            !dataset
+              ? "border border-[var(--line)] text-[var(--mute)]"
+              : dataset.is_synthetic
+                ? "cursor-help bg-[var(--warnbg)] font-medium text-[var(--warn)]"
+                : "border border-[var(--acc)] bg-[var(--acc-soft)] font-medium text-[var(--acc)]"
+          }`}
+        >
+          {!dataset
+            ? "Belum ada data"
+            : dataset.is_synthetic
+              ? "SYNTHETIC · TEST ONLY"
+              : dataset.summary.data_origin}
+        </span>
+
+        <span className="flex items-center gap-1.5 text-[13px] text-[var(--mute)]">
+          <i
+            className={`h-2 w-2 rounded-full ${
+              health
+                ? "bg-[var(--ok)]"
+                : healthLoading
+                  ? "bg-amber-500"
+                  : "bg-rose-500"
+            }`}
+          />
+          {health
+            ? "API terhubung"
+            : healthLoading
+              ? "Menghubungi API..."
+              : "API offline"}
+        </span>
+
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label="Ganti tema"
+          title={theme === "light" ? "Aktifkan mode gelap" : "Aktifkan mode terang"}
+          className="grid h-[34px] w-[34px] cursor-pointer place-items-center rounded-lg border border-[var(--line)] bg-transparent text-[var(--ink)] hover:border-[var(--acc)]"
+        >
+          ◐
+        </button>
+      </header>
+
+      {/* Sticky 4-Step Stepper */}
+      <nav
+        aria-label="Langkah"
+        className="sticky top-0 z-10 flex gap-1 overflow-x-auto border-b border-[var(--line)] bg-[var(--card)] px-[clamp(16px,4vw,32px)] py-2.5"
+      >
+        {STEPS.map((s) => {
+          const on = step === s.id;
+          const done = !on && isDone[s.id];
+          const disabled = !canEnter[s.id];
+          return (
+            <button
+              key={s.id}
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                setStep(s.id);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className={`flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-[14px] transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                on
+                  ? "bg-[var(--acc-soft)] font-medium text-[var(--ink)]"
+                  : "bg-transparent text-[var(--mute)] hover:bg-[var(--bg)]"
+              }`}
+            >
+              <b
+                className={`grid h-[22px] w-[22px] place-items-center rounded-full border text-[12px] font-medium ${
+                  on
+                    ? "border-[var(--acc)] bg-[var(--acc)] text-[var(--acc-ink)]"
+                    : done
+                      ? "border-[var(--acc)] text-[var(--acc)]"
+                      : "border-[var(--line)]"
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+                {s.id + 1}
+              </b>
+              <span className={on ? "inline" : "hidden sm:inline"}>
+                {s.label}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
 
-        <div className="hidden border-t border-slate-200 p-4 text-[11px] text-slate-500 lg:block">
-          <div className="font-mono font-semibold text-slate-700">
-            API Endpoint
-          </div>
-          <div className="mt-0.5 truncate font-mono">{API_BASE_URL}</div>
-          <div className="mt-2 flex items-center gap-1.5">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                health
-                  ? "bg-emerald-500"
-                  : healthLoading
-                    ? "bg-amber-500"
-                    : "bg-rose-500"
-              }`}
-            />
-            <span className="font-mono">
-              {health
-                ? "Connected"
-                : healthLoading
-                  ? "Connecting..."
-                  : "Disconnected"}
-            </span>
-          </div>
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <ProvenanceBanner dataset={dataset} />
-
-        <main className="mx-auto w-full max-w-6xl flex-1 p-5 lg:p-7">
-          {activeTab === "overview" && (
-            <OverviewView
-              health={health}
-              healthLoading={healthLoading}
-              healthError={healthError}
-              onRefreshHealth={refreshHealth}
-              dataset={dataset}
-              onNavigate={setActiveTab}
-            />
-          )}
-          {activeTab === "data" && (
-            <DataExplorerView
-              dataset={dataset}
-              onDatasetLoaded={handleDatasetLoaded}
-            />
-          )}
-          {activeTab === "cv" && <CVVisualizationView dataset={dataset} />}
-          {activeTab === "preprocess" && <PreprocessingView dataset={dataset} />}
-          {activeTab === "train" && (
-            <ModelTrainingView
-              dataset={dataset}
-              onExperimentComplete={handleExperimentComplete}
-              onGoToEvaluation={() => setActiveTab("eval")}
-            />
-          )}
-          {activeTab === "eval" && <ModelEvaluationView activeRun={activeRun} />}
-          {activeTab === "explain" && <ExplainabilityView dataset={dataset} />}
-          {activeTab === "history" && (
-            <ExperimentHistoryView
-              runs={runs}
-              onSelectRun={(run) => {
-                setActiveRun(run);
-                setActiveTab("eval");
-              }}
-            />
-          )}
-        </main>
-      </div>
+      {/* Centered Single-Column Workbench */}
+      <main className="mx-auto max-w-[920px] px-[clamp(16px,4vw,32px)] py-[clamp(16px,4vw,32px)]">
+        {step === 0 && (
+          <DataStepView
+            dataset={dataset}
+            onDatasetLoaded={handleDatasetLoaded}
+            onNext={() => setStep(1)}
+          />
+        )}
+        {step === 1 && (
+          <SignalStepView
+            dataset={dataset}
+            theme={theme}
+            onNext={() => setStep(2)}
+          />
+        )}
+        {step === 2 && (
+          <ModelStepView
+            dataset={dataset}
+            lastRun={activeRun}
+            onExperimentComplete={handleExperimentComplete}
+            onNext={() => setStep(3)}
+          />
+        )}
+        {step === 3 && (
+          <ResultsStepView
+            dataset={dataset}
+            activeRun={activeRun}
+            runs={runs}
+            theme={theme}
+            onSelectRun={(r) => setActiveRun(r)}
+          />
+        )}
+      </main>
     </div>
   );
 }
-

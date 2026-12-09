@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Nitrit CV Workbench</title>
+<meta name="claude:search" content="Prototipe workbench penelitian untuk memprediksi konsentrasi nitrit dari voltammogram siklik elektroda RGO. Empat langkah: data, sinyal, model, hasil. Tampilan minimalis, responsif, mendukung mode gelap.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f5f7f8;--card:#fff;--ink:#1c2733;--mute:#66737f;--line:#e2e7ea;--acc:#0d7a68;--acc-ink:#fff;--warn:#8a5a00;--warnbg:#fdf3dc;--ok:#1f9d6b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12181e;--card:#1a222a;--ink:#e6ebef;--mute:#8b98a4;--line:#2a343e;--acc:#4fc3ad;--acc-ink:#0b1a17;--warn:#f0c66a;--warnbg:#2f2610;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#12181e;--card:#1a222a;--ink:#e6ebef;--mute:#8b98a4;--line:#2a343e;--acc:#4fc3ad;--acc-ink:#0b1a17;--warn:#f0c66a;--warnbg:#2f2610;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Schibsted Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px clamp(16px,4vw,32px);border-bottom:1px solid var(--line);background:var(--card)}
+.brand{font-weight:600;margin-right:auto}.brand small{color:var(--mute);font-weight:400;margin-left:8px}
+.chip{font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mute);background:transparent}
+.chip.warn{background:var(--warnbg);color:var(--warn);border-color:transparent;cursor:help}
+.api{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}.api i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+button,select,input{font:inherit;color:inherit}
+.ico{border:1px solid var(--line);background:none;border-radius:8px;width:34px;height:34px;cursor:pointer}
+.steps{display:flex;gap:4px;padding:10px clamp(16px,4vw,32px);overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.step{display:flex;align-items:center;gap:8px;border:0;background:none;padding:8px 14px;border-radius:8px;color:var(--mute);cursor:pointer;white-space:nowrap}
+.step b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);font-size:12px;font-weight:500}
+.step.on{color:var(--ink);background:var(--bg);font-weight:500}.step.on b{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.step.done b{border-color:var(--acc);color:var(--acc)}.step:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:600px){.step:not(.on) span{display:none}.step{padding:8px}}
+main{max-width:920px;margin:0 auto;padding:clamp(16px,4vw,32px)}
+h1{font-size:22px;margin:0 0 4px;font-weight:600;letter-spacing:-.01em}.sub{color:var(--mute);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute);flex:1;min-width:120px}
+input,select{padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{background:var(--acc);color:var(--acc-ink);border:0;padding:10px 18px;border-radius:8px;font-weight:500;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:3px;margin-bottom:16px}
+.seg button{border:0;background:none;padding:6px 14px;border-radius:6px;cursor:pointer;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+details{margin-top:14px}summary{cursor:pointer;color:var(--mute);font-size:14px}details[open]>summary{margin-bottom:12px}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin:18px 0 0}.stats div{display:grid}.stats b{font-size:20px;font-weight:600}.stats span{font-size:13px;color:var(--mute)}
+.drop{border:1.5px dashed var(--line);border-radius:10px;padding:34px;text-align:center;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:500}
+.tw{overflow-x:auto;max-height:260px}
+svg{width:100%;height:auto;display:block}.ax text{fill:var(--mute);font-size:11px}.ax line,.ax path{stroke:var(--line)}
+.lg{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);margin-top:10px}.lg i{flex:0 0 120px;height:6px;border-radius:3px;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 25%,transparent),var(--acc))}
+.empty{text-align:center;padding:48px 16px;color:var(--mute)}.empty p{margin:0 0 16px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:16px}
+.kpi div{border-left:2px solid var(--line);padding-left:12px}.kpi b{display:block;font-size:22px;font-weight:600}.kpi span{font-size:13px;color:var(--mute)}
+.bar{display:grid;grid-template-columns:110px 1fr 56px;gap:10px;align-items:center;margin:7px 0;font-size:14px}.bar i{display:block;height:10px;border-radius:5px;background:var(--acc)}.bar i.m{background:var(--mute);opacity:.5}
+.note{background:var(--warnbg);color:var(--warn);padding:10px 14px;border-radius:8px;font-size:14px;margin-top:14px}
+.ok{color:var(--ok);font-weight:500}
+@media(prefers-reduced-motion:no-preference){.view{animation:in .2s ease-out}@keyframes in{from{opacity:.4}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Nitrit CV<small>Voltammetri RGO</small></div>
+  <span class="chip" id="origin"></span>
+  <span class="api"><i></i>API terhubung</span>
+  <button class="ico" id="theme" aria-label="Ganti tema">◐</button>
+</header>
+<nav class="steps" id="steps" aria-label="Langkah"></nav>
+<main id="view"></main>
+
+<script>
+const $=s=>document.querySelector(s);
+const S={step:0,data:false,trained:false,sig:'cv',res:'eval',elec:'all'};
+const names=['Data','Sinyal','Model','Hasil'];
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const concs=[0,5,10,25,50,100];
+
+function chart({series=[],dots=[],xr,yr,xl,yl}){
+  const W=640,H=300,l=46,r=10,t=10,b=34;
+  const sx=x=>l+(x-xr[0])/(xr[1]-xr[0])*(W-l-r), sy=y=>H-b-(y-yr[0])/(yr[1]-yr[0])*(H-b-t);
+  let g='<g class="ax">';
+  for(let i=0;i<=4;i++){const x=xr[0]+i*(xr[1]-xr[0])/4,y=yr[0]+i*(yr[1]-yr[0])/4;
+    g+=`<line x1="${sx(x)}" x2="${sx(x)}" y1="${t}" y2="${H-b}"/><line x1="${l}" x2="${W-r}" y1="${sy(y)}" y2="${sy(y)}"/>
+    <text x="${sx(x)}" y="${H-b+16}" text-anchor="middle">${+x.toFixed(2)}</text><text x="${l-6}" y="${sy(y)+4}" text-anchor="end">${+y.toFixed(0)}</text>`}
+  g+=`<text x="${(l+W-r)/2}" y="${H-4}" text-anchor="middle">${xl}</text><text transform="translate(11 ${H/2}) rotate(-90)" text-anchor="middle">${yl}</text></g>`;
+  const p=series.map(s=>`<path d="${s.pts.map((q,i)=>(i?'L':'M')+sx(q[0]).toFixed(1)+' '+sy(q[1]).toFixed(1)).join('')}" fill="none" stroke="${s.c||'var(--acc)'}" stroke-width="${s.w||1.6}" ${s.d?'stroke-dasharray="5 4"':''} opacity="${s.o||1}"/>`).join('');
+  const d=dots.map(q=>`<circle cx="${sx(q[0]).toFixed(1)}" cy="${sy(q[1]).toFixed(1)}" r="3.5" fill="var(--acc)" opacity=".75"/>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">${g}${p}${d}</svg>`;
+}
+function cv(conc,seed,noise=2){const n=rng(seed),pts=[];for(let i=0;i<=80;i++){const e=-0.2+i*0.015,y=conc*1.3*Math.exp(-((e-0.7)**2)/(2*0.09**2))+6+(n()-.5)*noise;pts.push([e,y])}return pts}
+const tip='Data sintetis hanya untuk menguji pipeline. Jangan dipakai untuk klaim akurasi model atau memilih metode terbaik.';
+
+const V={
+data(){
+  const gen=S.src!=='csv';
+  return `<h1>Data</h1><p class="sub">Muat data untuk memulai. Semua diproses di memori, tidak disimpan ke disk.</p>
+  <div class="card"><div class="seg"><button data-a="src" data-v="gen" class="${gen?'on':''}">Data sintetis</button><button data-a="src" data-v="csv" class="${gen?'':'on'}">Unggah CSV atau TSV</button></div>
+  ${gen?`<div class="row"><label>Seed<input value="42"></label><label>Elektroda<input value="5"></label><button class="btn" data-a="gen">Buat dataset</button></div>
+  <details><summary>Pengaturan lanjutan</summary><div class="row"><label>Batch<input value="2"></label><label>Titik per half-scan<input value="60"></label></div></details>`
+  :`<div class="drop">Seret berkas ke sini atau klik untuk memilih<br><small>Kolom wajib: curve_id, electrode_id, batch_id, potential_v, current_a, concentration_uM, data_origin</small></div>`}
+  </div>
+  ${S.data?`<div class="card" style="margin-top:16px"><div class="stats"><div><b>30</b><span>kurva</span></div><div><b>5</b><span>elektroda</span></div><div><b>2</b><span>batch</span></div><div><b>0 sampai 100</b><span>µM</span></div></div>
+  <details><summary>Lihat daftar kurva</summary><div class="tw"><table><tr><th>Kurva</th><th>Elektroda</th><th>Konsentrasi (µM)</th></tr>${Array.from({length:12},(_,i)=>`<tr><td>SYNTH_CV_${String(i+1).padStart(4,'0')}</td><td>E${i%5+1}</td><td>${concs[i%6]}</td></tr>`).join('')}</table></div></details>
+  <p style="margin:16px 0 0"><button class="btn" data-a="go" data-v="1">Lanjut ke sinyal</button></p></div>`:''}`},
+
+sig(){
+  const tabs=`<div class="seg"><button data-a="sig" data-v="cv" class="${S.sig=='cv'?'on':''}">Voltammogram</button><button data-a="sig" data-v="pre" class="${S.sig=='pre'?'on':''}">Preprocessing</button></div>`;
+  if(S.sig=='cv'){
+    const series=concs.map((c,i)=>({pts:cv(c,i+1),c:'var(--acc)',o:.25+c/100*.75}));
+    return `<h1>Sinyal</h1><p class="sub">Seret untuk zoom, klik dua kali untuk reset.</p>${tabs}
+    <div class="card"><div class="row" style="margin-bottom:8px"><label style="max-width:200px">Elektroda<select><option>Semua</option><option>E1</option><option>E2</option><option>E3</option></select></label></div>
+    ${chart({series,xr:[-.2,1],yr:[0,160],xl:'Potensial (V)',yl:'Arus (µA)'})}<div class="lg">0 µM<i></i>100 µM</div></div>`}
+  const raw=cv(25,9,5),base=raw.map(p=>[p[0],6.7-p[0]*.2]),cor=raw.map((p,i)=>[p[0],p[1]-base[i][1]]);
+  return `<h1>Sinyal</h1><p class="sub">Koreksi baseline per kurva, tanpa belajar statistik antar sampel.</p>${tabs}
+  <div class="card"><div class="row"><label>Kurva<select><option>SYNTH_CV_0004_R1 (25 µM)</option></select></label><label>Cabang<select><option>forward</option><option>reverse</option></select></label><button class="btn">Jalankan</button></div>
+  <details><summary>Pengaturan lanjutan</summary><div class="row"><label>Grid points<input value="120"></label><label>airPLS lambda<input value="1000000"></label></div></details>
+  <div style="margin-top:14px">${chart({series:[{pts:raw,c:'var(--mute)',w:1.2},{pts:base,c:'var(--warn)',d:1},{pts:cor}],xr:[-.2,1],yr:[0,60],xl:'Potensial (V)',yl:'Arus (µA)'})}</div>
+  <div class="lg">Abu: asli. Putus-putus: baseline. Hijau: terkoreksi.</div></div>
+  <p><button class="btn" data-a="go" data-v="2" style="margin-top:16px">Lanjut ke model</button></p>`},
+
+model(){return `<h1>Model</h1><p class="sub">Validasi dibagi per elektroda, scaler hanya dilatih di fold latih.</p>
+  <div class="card"><div class="row"><label>Algoritma<select><option>Random forest</option><option>PLS</option><option>Ridge</option></select></label><label>Validasi<select><option>GroupKFold</option><option>Leave one group out</option></select></label><button class="btn" data-a="train">Latih model</button></div>
+  <details><summary>Pengaturan lanjutan</summary><div class="row"><label>Jumlah split<input value="5"></label><label>Baseline<select><option>none</option><option>airPLS</option></select></label><label>Fitur<select><option>Otomatis</option></select></label></div>
+  <label style="flex-direction:row;display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" style="width:auto">Tuning hyperparameter bersarang (lebih lambat)</label></details></div>
+  ${S.trained?`<div class="card" style="margin-top:16px"><p class="ok" style="margin:0 0 8px">Selesai: random forest, 5 fold, 100 fitur</p>
+  <div class="kpi" style="margin:0 0 14px"><div><b>9.14</b><span>RMSE (µM)</span></div><div><b>5.97</b><span>MAE (µM)</span></div><div><b>0.931</b><span>R²</span></div></div>
+  <button class="btn" data-a="go" data-v="3">Lihat hasil</button></div>`:''}`},
+
+hasil(){
+  const T=[['eval','Evaluasi'],['shap','SHAP'],['perm','Uji permutasi'],['hist','Riwayat']];
+  const tabs=`<div class="seg">${T.map(t=>`<button data-a="res" data-v="${t[0]}" class="${S.res==t[0]?'on':''}">${t[1]}</button>`).join('')}</div>`;
+  let body='';
+  if(S.res=='eval'){
+    const n=rng(5),dots=[];concs.forEach(c=>{for(let i=0;i<5;i++){const p=c>=50?c*(.85-.1*(c>50))+(n()-.5)*18:c+(n()-.5)*8;dots.push([c,Math.max(0,p)])}});
+    body=`<div class="kpi"><div><b>9.14</b><span>RMSE µM, CI 5.82 sampai 12.50</span></div><div><b>5.97</b><span>MAE µM, CI 4.08 sampai 8.43</span></div><div><b>0.931</b><span>R², CI 0.876 sampai 0.968</span></div><div><b>9.14%</b><span>NRMSE, CI 5.8 sampai 12.5</span></div></div>
+    <div class="card">${chart({series:[{pts:[[0,0],[100,100]],c:'var(--mute)',d:1,w:1}],dots,xr:[0,100],yr:[0,100],xl:'Aktual (µM)',yl:'Prediksi (µM)'})}
+    <details><summary>Tabel residual per kurva</summary><div class="tw"><table><tr><th>Kurva</th><th>Aktual</th><th>Prediksi</th><th>Residual</th></tr><tr><td>SYNTH_CV_0001</td><td>0.00</td><td>2.00</td><td>-2.00</td></tr><tr><td>SYNTH_CV_0006</td><td>100.00</td><td>71.50</td><td>28.50</td></tr></table></div></details></div>`}
+  if(S.res=='shap'){
+    const v=[['+0.605 V',2.97],['+0.666 V',2.28],['+0.681 V',2.25],['+0.696 V',2.08],['+0.711 V',1.95],['+0.620 V',1.79],['+0.803 V',1.76]];
+    body=`<div class="card">${v.map(x=>`<div class="bar"><span>${x[0]}</span><i style="width:${x[1]/3*100}%"></i><span>${x[1]}</span></div>`).join('')}
+    <div class="note">Fitur potensial yang berdekatan saling berkorelasi. Baca SHAP per wilayah redoks, bukan per titik.</div></div>`}
+  if(S.res=='perm')body=`<div class="card"><div class="bar"><span>Model asli</span><i style="width:${7.22/37*100}%"></i><span>7.22</span></div><div class="bar"><span>Diacak (rata-rata)</span><i class="m" style="width:100%"></i><span>36.70</span></div>
+    <p class="sub" style="margin:14px 0 0">RMSE dalam µM, R² asli 0.957, p = 0.167 dari 5 permutasi.</p><details><summary>Jumlah permutasi</summary><label style="max-width:160px">Permutasi<input value="5"></label></details></div>`;
+  if(S.res=='hist')body=`<div class="card"><div class="tw"><table><tr><th>Waktu</th><th>Model</th><th>RMSE</th><th>MAE</th><th>R²</th></tr><tr><td>17.22</td><td>random_forest</td><td>9.138</td><td>5.967</td><td>0.931</td></tr></table></div></div>`;
+  return `<h1>Hasil</h1><p class="sub">Semua angka dari data sintetis. Hanya untuk uji alur kerja.</p>${tabs}${body}`}
+};
+const keys=['data','sig','model','hasil'];
+function render(){
+  const ok=[true,S.data,S.data,S.trained];
+  $('#steps').innerHTML=names.map((n,i)=>`<button class="step ${S.step==i?'on':''} ${ok[i+1]&&i<3&&S.step!=i?'done':''}" data-a="go" data-v="${i}" ${ok[i]?'':'disabled'}><b>${i+1}</b><span>${n}</span></button>`).join('');
+  const o=$('#origin');o.className='chip'+(S.data?' warn':'');o.title=S.data?tip:'';o.textContent=S.data?'Sintetis, hanya uji':'Belum ada data';
+  $('#view').innerHTML=`<div class="view">${V[keys[S.step]]()}</div>`;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v;
+  if(a=='go')S.step=+v;if(a=='src')S.src=v;if(a=='sig')S.sig=v;if(a=='res')S.res=v;
+  if(a=='gen'){S.data=true}if(a=='train'){S.trained=true}render();scrollTo(0,0)});
+$('#theme').onclick=()=>{const d=document.documentElement,dark=getComputedStyle(d).colorScheme=='dark';d.dataset.theme=dark?'light':'dark'};
+render();
+</script>
+</body>
+</html>

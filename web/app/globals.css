@@ -1,27 +1,151 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f8fa;
-  --surface: #ffffff;
-  --border: #e2e8f0;
-  --foreground: #0f172a;
-  --muted: #475569;
-  --accent: #1d4ed8;
+  --bg: #f3f7fc;
+  --card: #ffffff;
+  --ink: #0f1c2e;
+  --mute: #5a6d85;
+  --line: #d9e3f0;
+  --acc: #1d4ed8;
+  --acc-hover: #1e40af;
+  --acc-soft: #e8f0fe;
+  --acc-ink: #ffffff;
+  --warn: #8a5a00;
+  --warnbg: #fdf3dc;
+  --ok: #0284c7;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b1322;
+  --card: #121e33;
+  --ink: #e5eef9;
+  --mute: #8ca0bc;
+  --line: #21324d;
+  --acc: #60a5fa;
+  --acc-hover: #93c5fd;
+  --acc-soft: #172947;
+  --acc-ink: #071324;
+  --warn: #f0c66a;
+  --warnbg: #2b220d;
+  --ok: #38bdf8;
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-schibsted);
   --font-mono: var(--font-geist-mono);
 }
 
+* {
+  box-sizing: border-box;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-schibsted), system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Workbench UI primitives matching reference design in Shades of Blue */
+.wb-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.wb-input,
+.wb-select {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.wb-input:focus-visible,
+.wb-select:focus-visible,
+.wb-btn:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.wb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--acc);
+  color: var(--acc-ink);
+  border: 0;
+  padding: 9px 18px;
+  border-radius: 8px;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.wb-btn:hover:not(:disabled) {
+  background: var(--acc-hover);
+}
+
+.wb-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wb-btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.wb-btn-ghost:hover:not(:disabled) {
+  background: var(--acc-soft);
+  border-color: var(--acc);
+}
+
+.wb-seg {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 3px;
+}
+
+.wb-seg button {
+  border: 0;
+  background: transparent;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--mute);
+  transition: all 0.15s ease;
+}
+
+.wb-seg button.on {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.wb-kpi-item {
+  border-left: 2px solid var(--acc);
+  padding-left: 12px;
 }

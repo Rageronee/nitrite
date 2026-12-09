@@ -8,6 +8,7 @@ interface PlotlyChartProps {
   layout?: Partial<Layout>;
   config?: Partial<Config>;
   height?: number;
+  theme?: "light" | "dark";
   className?: string;
 }
 
@@ -15,7 +16,8 @@ export function PlotlyChart({
   data,
   layout,
   config,
-  height = 380,
+  height = 360,
+  theme = "light",
   className = "",
 }: PlotlyChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -28,6 +30,13 @@ export function PlotlyChart({
     let plotlyInstance: typeof import("plotly.js-dist-min") | null = null;
     let observer: ResizeObserver | null = null;
 
+    const isDark = theme === "dark";
+    const cardBg = isDark ? "#121e33" : "#ffffff";
+    const gridColor = isDark ? "#21324d" : "#e2eaf4";
+    const lineColor = isDark ? "#2d4263" : "#cbd8ea";
+    const fontColor = isDark ? "#cbd9ec" : "#334155";
+    const legendBg = isDark ? "rgba(18,30,51,0.88)" : "rgba(255,255,255,0.9)";
+
     import("plotly.js-dist-min").then((Plotly) => {
       if (!active || !containerRef.current) return;
       plotlyInstance = Plotly;
@@ -35,29 +44,29 @@ export function PlotlyChart({
       const mergedLayout: Partial<Layout> = {
         autosize: true,
         height,
-        margin: { l: 58, r: 20, t: 36, b: 48 },
-        paper_bgcolor: "#ffffff",
-        plot_bgcolor: "#ffffff",
+        margin: { l: 54, r: 16, t: 32, b: 44 },
+        paper_bgcolor: cardBg,
+        plot_bgcolor: cardBg,
         font: {
-          family: "var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif",
+          family: "var(--font-schibsted), system-ui, sans-serif",
           size: 12,
-          color: "#334155",
+          color: fontColor,
         },
         xaxis: {
-          gridcolor: "#e2e8f0",
-          zerolinecolor: "#cbd5e1",
-          linecolor: "#cbd5e1",
+          gridcolor: gridColor,
+          zerolinecolor: lineColor,
+          linecolor: lineColor,
           ...(layout?.xaxis ?? {}),
         },
         yaxis: {
-          gridcolor: "#e2e8f0",
-          zerolinecolor: "#cbd5e1",
-          linecolor: "#cbd5e1",
+          gridcolor: gridColor,
+          zerolinecolor: lineColor,
+          linecolor: lineColor,
           ...(layout?.yaxis ?? {}),
         },
         legend: {
-          bgcolor: "rgba(255,255,255,0.85)",
-          bordercolor: "#e2e8f0",
+          bgcolor: legendBg,
+          bordercolor: lineColor,
           borderwidth: 1,
           font: { size: 11 },
           ...(layout?.legend ?? {}),
@@ -89,14 +98,13 @@ export function PlotlyChart({
         plotlyInstance.purge(el);
       }
     };
-  }, [data, layout, config, height]);
+  }, [data, layout, config, height, theme]);
 
   return (
     <div
       ref={containerRef}
       style={{ minHeight: `${height}px` }}
-      className={`w-full overflow-hidden rounded border border-slate-200 bg-white ${className}`}
+      className={`w-full overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--card)] ${className}`}
     />
   );
 }
-

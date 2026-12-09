@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Schibsted_Grotesk } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const schibstedGrotesk = Schibsted_Grotesk({
+  variable: "--font-schibsted",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const geistMono = Geist_Mono({
@@ -13,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Nitrit-CV-ML | Scientific Voltammetry Workbench",
+  title: "Nitrit CV Workbench",
   description:
-    "Leakage-free RGO Cyclic Voltammetry signal processing, group-CV regression, and SHAP explainability workbench.",
+    "Prototipe workbench penelitian untuk memprediksi konsentrasi nitrit dari voltammogram siklik elektroda RGO.",
 };
 
 export default function RootLayout({
@@ -26,9 +27,10 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      data-theme="light"
+      className={`${schibstedGrotesk.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#f7f8fa] text-slate-900">{children}</body>
+      <body className="min-h-full">{children}</body>
     </html>
   );
 }

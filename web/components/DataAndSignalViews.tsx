@@ -1,16 +1,6 @@
 "use client";
 
-import {
-  AlertCircle,
-  CheckCircle2,
-  Cpu,
-  FileSpreadsheet,
-  RefreshCw,
-  ShieldCheck,
-  Sliders,
-  Sparkles,
-  Upload,
-} from "lucide-react";
+import { ArrowRight, Upload } from "lucide-react";
 import type { Data } from "plotly.js-dist-min";
 import { useMemo, useState } from "react";
 import { PlotlyChart } from "@/components/PlotlyChart";
@@ -22,189 +12,50 @@ import {
 import type {
   BranchMode,
   DatasetResponse,
-  HealthResponse,
   PreprocessPreviewResponse,
 } from "@/lib/types";
 
-interface OverviewViewProps {
-  health: HealthResponse | null;
-  healthLoading: boolean;
-  healthError: string | null;
-  onRefreshHealth: () => void;
-  dataset: DatasetResponse | null;
-  onNavigate: (tab: string) => void;
-}
+// Shade of Blue palette for concentration gradients (light sky -> deep navy)
+const BLUE_CONC_SCALE = [
+  "#93c5fd",
+  "#60a5fa",
+  "#3b82f6",
+  "#2563eb",
+  "#1d4ed8",
+  "#1e3a8a",
+];
 
-export function OverviewView({
-  health,
-  healthLoading,
-  healthError,
-  onRefreshHealth,
-  dataset,
-  onNavigate,
-}: OverviewViewProps) {
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            Overview Instrumen Penelitian
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Prediksi konsentrasi nitrit (<span className="font-mono">NO2-</span>)
-            dari sinyal Cyclic Voltammetry (CV) elektroda RGO menggunakan mesin{" "}
-            <span className="font-mono">src/nitrit/</span> bebas kebocoran data.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onRefreshHealth}
-          disabled={healthLoading}
-          className="inline-flex items-center gap-2 rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${healthLoading ? "animate-spin" : ""}`} />
-          Cek Koneksi API
-        </button>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded border border-slate-200 bg-white p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>STATUS BACKEND FASTAPI</span>
-            <Cpu className="h-4 w-4 text-slate-400" />
-          </div>
-          <div className="mt-2 flex items-center gap-2">
-            {health ? (
-              <>
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                <span className="font-mono text-sm font-semibold text-slate-900">
-                  ONLINE (v{health.package_version})
-                </span>
-              </>
-            ) : healthLoading ? (
-              <span className="font-mono text-sm text-amber-700">
-                Menghubungi backend (cold start ~15–30s)...
-              </span>
-            ) : (
-              <>
-                <AlertCircle className="h-4 w-4 text-rose-600" />
-                <span className="font-mono text-sm font-semibold text-rose-700">
-                  OFFLINE / SLEEPING
-                </span>
-              </>
-            )}
-          </div>
-          {healthError && (
-            <p className="mt-1.5 text-xs text-rose-600">{healthError}</p>
-          )}
-        </div>
-
-        <div className="rounded border border-slate-200 bg-white p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>STATUS DATA BRIN</span>
-            <FileSpreadsheet className="h-4 w-4 text-slate-400" />
-          </div>
-          <div className="mt-2 font-mono text-sm font-semibold text-slate-900">
-            {dataset ? dataset.summary.data_origin : "Menunggu Data BRIN"}
-          </div>
-          <p className="mt-1 text-xs text-slate-600">
-            {dataset
-              ? `${dataset.summary.n_curves} kurva · ${dataset.summary.n_electrodes} elektroda · ${dataset.summary.n_batches} batch`
-              : "Belum ada data eksperimen asli yang dimuat."}
-          </p>
-        </div>
-
-        <div className="rounded border border-slate-200 bg-white p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>KEAMANAN & METODOLOGI</span>
-            <ShieldCheck className="h-4 w-4 text-slate-400" />
-          </div>
-          <div className="mt-2 font-mono text-sm font-semibold text-slate-900">
-            Split First, Fit Later
-          </div>
-          <p className="mt-1 text-xs text-slate-600">
-            GroupKFold / LOGO, pemrosesan in-memory tanpa simpan disk.
-          </p>
-        </div>
-      </div>
-
-      <div className="rounded border border-slate-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-slate-900">
-          Alur Kerja Instrumen (8 Tahap)
-        </h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              id: "data",
-              title: "1. Data Explorer",
-              desc: "Buat data uji SYNTHETIC / TEST ONLY atau validasi CSV/TSV di memori.",
-            },
-            {
-              id: "cv",
-              title: "2. CV Visualization",
-              desc: "Inspeksi voltammogram E vs I dengan hover, zoom, dan filter elektroda.",
-            },
-            {
-              id: "preprocess",
-              title: "3. Preprocessing",
-              desc: "Bandingkan resampling CubicSpline dan koreksi baseline airPLS.",
-            },
-            {
-              id: "train",
-              title: "4. Model Training",
-              desc: "Latih model regresi dengan GroupKFold / LOGO bebas kebocoran data.",
-            },
-            {
-              id: "eval",
-              title: "5. Model Evaluation",
-              desc: "Evaluasi RMSE, MAE, R2, NRMSE, CI bootstrap, dan tabel residual.",
-            },
-            {
-              id: "explain",
-              title: "6. Explainability",
-              desc: "Atribusi SHAP + kontrol negatif Permutation Test.",
-            },
-            {
-              id: "history",
-              title: "7. Experiment History",
-              desc: "Bandingkan seluruh eksperimen dalam sesi aktif secara berdampingan.",
-            },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate(item.id)}
-              className="rounded border border-slate-200 bg-slate-50/50 p-3 text-left transition hover:border-blue-400 hover:bg-blue-50/40"
-            >
-              <div className="text-xs font-semibold text-slate-900">
-                {item.title}
-              </div>
-              <p className="mt-1 text-xs text-slate-600">{item.desc}</p>
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
+function blueForConcentration(conc: number, maxConc: number): string {
+  if (maxConc <= 0) return BLUE_CONC_SCALE[3];
+  const ratio = Math.max(0, Math.min(1, conc / maxConc));
+  const idx = Math.min(
+    BLUE_CONC_SCALE.length - 1,
+    Math.floor(ratio * (BLUE_CONC_SCALE.length - 1))
   );
+  return BLUE_CONC_SCALE[idx];
 }
 
-interface DataExplorerViewProps {
+interface DataStepViewProps {
   dataset: DatasetResponse | null;
   onDatasetLoaded: (ds: DatasetResponse) => void;
+  onNext: () => void;
 }
 
-export function DataExplorerView({
+export function DataStepView({
   dataset,
   onDatasetLoaded,
-}: DataExplorerViewProps) {
+  onNext,
+}: DataStepViewProps) {
+  const [sourceTab, setSourceTab] = useState<"gen" | "csv">("gen");
   const [seed, setSeed] = useState(42);
   const [nElectrodes, setNElectrodes] = useState(5);
   const [nBatches, setNBatches] = useState(2);
   const [nPointsPerHalf, setNPointsPerHalf] = useState(60);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
 
-  async function handleGenerateSynthetic() {
+  async function handleGenerate() {
     setLoading(true);
     setError(null);
     try {
@@ -219,15 +70,15 @@ export function DataExplorerView({
       });
       onDatasetLoaded(ds);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal membuat data sintetis.");
+      setError(
+        err instanceof Error ? err.message : "Gagal membuat data sintetis."
+      );
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  async function processFile(file: File) {
     setLoading(true);
     setError(null);
     try {
@@ -237,190 +88,221 @@ export function DataExplorerView({
       setError(err instanceof Error ? err.message : "Validasi berkas gagal.");
     } finally {
       setLoading(false);
-      e.target.value = "";
     }
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-          Data Explorer & Validasi Skema
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Unggah berkas CSV/TSV format internal di memori sesi, atau buat dataset
-          uji sintetis (<span className="font-mono">SYNTHETIC / TEST ONLY</span>).
-        </p>
-      </div>
+    <div>
+      <h1 className="text-[22px] font-semibold tracking-tight">Data</h1>
+      <p className="mb-5 mt-1 text-[15px] text-[var(--mute)]">
+        Muat data untuk memulai. Semua diproses di memori, tidak disimpan ke disk.
+      </p>
 
-      {error && (
-        <div className="rounded border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-          <span className="font-semibold">Error:</span> {error}
-        </div>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded border border-slate-200 bg-white p-5">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <Sparkles className="h-4 w-4 text-amber-600" />
-            Generator Data Sintetis (Test Only)
-          </div>
-          <p className="mt-1 text-xs text-slate-600">
-            Menghasilkan kurva CV simulasi RGO untuk pengujian pipeline. Tidak
-            pernah dicampur dengan data eksperimen BRIN.
-          </p>
-
-          <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-            <label className="space-y-1">
-              <span className="font-medium text-slate-700">Random Seed</span>
-              <input
-                type="number"
-                value={seed}
-                onChange={(e) => setSeed(Number(e.target.value))}
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="font-medium text-slate-700">Jumlah Elektroda</span>
-              <input
-                type="number"
-                min={2}
-                max={20}
-                value={nElectrodes}
-                onChange={(e) => setNElectrodes(Number(e.target.value))}
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="font-medium text-slate-700">Jumlah Batch</span>
-              <input
-                type="number"
-                min={1}
-                max={10}
-                value={nBatches}
-                onChange={(e) => setNBatches(Number(e.target.value))}
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="font-medium text-slate-700">Titik per Half-Scan</span>
-              <input
-                type="number"
-                min={15}
-                max={300}
-                value={nPointsPerHalf}
-                onChange={(e) => setNPointsPerHalf(Number(e.target.value))}
-                className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono"
-              />
-            </label>
-          </div>
-
+      <div className="wb-card">
+        <div className="wb-seg mb-4">
           <button
             type="button"
-            onClick={handleGenerateSynthetic}
-            disabled={loading}
-            className="mt-4 inline-flex items-center gap-2 rounded bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className={sourceTab === "gen" ? "on" : ""}
+            onClick={() => setSourceTab("gen")}
           >
-            {loading ? "Memproses..." : "Buat Dataset Uji Sintetis"}
+            Data sintetis
+          </button>
+          <button
+            type="button"
+            className={sourceTab === "csv" ? "on" : ""}
+            onClick={() => setSourceTab("csv")}
+          >
+            Unggah CSV atau TSV
           </button>
         </div>
 
-        <div className="rounded border border-slate-200 bg-white p-5">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <Upload className="h-4 w-4 text-blue-700" />
-            Unggah Dataset CSV / TSV (In-Memory)
-          </div>
-          <p className="mt-1 text-xs text-slate-600">
-            Kolom wajib:{" "}
-            <span className="font-mono text-[11px]">
-              curve_id, electrode_id, batch_id, potential_v, current_a,
-              concentration_uM, data_origin
-            </span>
-            . Berkas divalidasi langsung di RAM dan tidak disimpan ke disk.
-          </p>
+        {sourceTab === "gen" ? (
+          <div>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="grid min-w-[120px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
+                <span>Seed</span>
+                <input
+                  type="number"
+                  value={seed}
+                  onChange={(e) => setSeed(Number(e.target.value))}
+                  className="wb-input font-mono"
+                />
+              </label>
+              <label className="grid min-w-[120px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
+                <span>Elektroda</span>
+                <input
+                  type="number"
+                  min={2}
+                  max={20}
+                  value={nElectrodes}
+                  onChange={(e) => setNElectrodes(Number(e.target.value))}
+                  className="wb-input font-mono"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={handleGenerate}
+                disabled={loading}
+                className="wb-btn"
+              >
+                {loading ? "Memproses..." : "Buat dataset"}
+              </button>
+            </div>
 
-          <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center hover:border-blue-400 hover:bg-blue-50/30">
-            <Upload className="h-6 w-6 text-slate-400" />
-            <span className="mt-2 text-xs font-medium text-slate-700">
-              Pilih berkas .csv atau .tsv untuk validasi skema
+            <details className="mt-3.5">
+              <summary className="cursor-pointer text-[14px] text-[var(--mute)]">
+                Pengaturan lanjutan
+              </summary>
+              <div className="mt-3 flex flex-wrap items-end gap-3">
+                <label className="grid min-w-[120px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
+                  <span>Batch</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={nBatches}
+                    onChange={(e) => setNBatches(Number(e.target.value))}
+                    className="wb-input font-mono"
+                  />
+                </label>
+                <label className="grid min-w-[140px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
+                  <span>Titik per half-scan</span>
+                  <input
+                    type="number"
+                    min={15}
+                    max={300}
+                    value={nPointsPerHalf}
+                    onChange={(e) => setNPointsPerHalf(Number(e.target.value))}
+                    className="wb-input font-mono"
+                  />
+                </label>
+              </div>
+            </details>
+          </div>
+        ) : (
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              const f = e.dataTransfer.files?.[0];
+              if (f) void processFile(f);
+            }}
+            className={`flex cursor-pointer flex-col items-center justify-center rounded-[10px] border-[1.5px] border-dashed px-6 py-9 text-center transition ${
+              dragOver
+                ? "border-[var(--acc)] bg-[var(--acc-soft)]"
+                : "border-[var(--line)] hover:border-[var(--acc)]"
+            }`}
+          >
+            <Upload className="mb-2 h-5 w-5 text-[var(--acc)]" />
+            <span className="text-[14px] text-[var(--ink)]">
+              {loading
+                ? "Memvalidasi skema berkas..."
+                : "Seret berkas ke sini atau klik untuk memilih (.csv / .tsv)"}
             </span>
-            <span className="mt-1 text-[11px] text-slate-500">
-              Divalidasi oleh nitrit.io.validate_cv_dataframe
-            </span>
+            <small className="mt-1 font-mono text-[12px] text-[var(--mute)]">
+              Kolom wajib: curve_id, electrode_id, batch_id, potential_v,
+              current_a, concentration_uM, data_origin
+            </small>
             <input
               type="file"
               accept=".csv,.tsv,.txt"
-              onChange={handleFileUpload}
               disabled={loading}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void processFile(f);
+                e.target.value = "";
+              }}
               className="hidden"
             />
           </label>
-        </div>
+        )}
+
+        {error && (
+          <div className="mt-4 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-[13px] text-rose-800">
+            {error}
+          </div>
+        )}
       </div>
 
       {dataset && (
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-5">
-            {[
-              { label: "Total Baris", value: dataset.summary.n_rows.toLocaleString() },
-              { label: "Total Kurva", value: String(dataset.summary.n_curves) },
-              { label: "Elektroda", value: String(dataset.summary.n_electrodes) },
-              { label: "Batch", value: String(dataset.summary.n_batches) },
-              {
-                label: "Rentang (uM)",
-                value: `${dataset.summary.concentration_min_uM}–${dataset.summary.concentration_max_uM}`,
-              },
-            ].map((kpi) => (
-              <div
-                key={kpi.label}
-                className="rounded border border-slate-200 bg-white px-4 py-3"
-              >
-                <div className="text-[11px] font-medium uppercase text-slate-500">
-                  {kpi.label}
-                </div>
-                <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
-                  {kpi.value}
-                </div>
-              </div>
-            ))}
+        <div className="wb-card mt-4">
+          <div className="flex flex-wrap gap-7">
+            <div className="grid">
+              <b className="text-[20px] font-semibold tabular-nums">
+                {dataset.summary.n_curves}
+              </b>
+              <span className="text-[13px] text-[var(--mute)]">kurva</span>
+            </div>
+            <div className="grid">
+              <b className="text-[20px] font-semibold tabular-nums">
+                {dataset.summary.n_electrodes}
+              </b>
+              <span className="text-[13px] text-[var(--mute)]">elektroda</span>
+            </div>
+            <div className="grid">
+              <b className="text-[20px] font-semibold tabular-nums">
+                {dataset.summary.n_batches}
+              </b>
+              <span className="text-[13px] text-[var(--mute)]">batch</span>
+            </div>
+            <div className="grid">
+              <b className="text-[20px] font-semibold tabular-nums">
+                {dataset.summary.concentration_min_uM} sampai{" "}
+                {dataset.summary.concentration_max_uM}
+              </b>
+              <span className="text-[13px] text-[var(--mute)]">µM</span>
+            </div>
           </div>
 
-          <div className="overflow-hidden rounded border border-slate-200 bg-white">
-            <div className="border-b border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-800">
-              Daftar Kurva Tervalidasi ({dataset.curves.length})
-            </div>
-            <div className="max-h-72 overflow-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-slate-50 text-[11px] uppercase text-slate-500">
-                  <tr>
-                    <th className="px-4 py-2">Curve ID</th>
-                    <th className="px-4 py-2">Electrode</th>
-                    <th className="px-4 py-2">Batch</th>
-                    <th className="px-4 py-2 text-right">Conc (uM)</th>
-                    <th className="px-4 py-2 text-right">Points</th>
-                    <th className="px-4 py-2">Origin</th>
+          <details className="mt-4">
+            <summary className="cursor-pointer text-[14px] text-[var(--mute)]">
+              Lihat daftar kurva ({dataset.curves.length})
+            </summary>
+            <div className="mt-3 max-h-[260px] overflow-auto">
+              <table className="w-full border-collapse text-[13px] tabular-nums">
+                <thead>
+                  <tr className="border-b border-[var(--line)] text-[var(--mute)]">
+                    <th className="py-1.5 pr-2 text-left font-medium">Kurva</th>
+                    <th className="px-2 py-1.5 text-right font-medium">Elektroda</th>
+                    <th className="px-2 py-1.5 text-right font-medium">Batch</th>
+                    <th className="px-2 py-1.5 text-right font-medium">
+                      Konsentrasi (µM)
+                    </th>
+                    <th className="py-1.5 pl-2 text-right font-medium">Titik</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 font-mono">
+                <tbody className="font-mono">
                   {dataset.curves.map((c) => (
-                    <tr key={c.curve_id} className="hover:bg-slate-50">
-                      <td className="px-4 py-1.5 text-slate-900">{c.curve_id}</td>
-                      <td className="px-4 py-1.5 text-slate-700">{c.electrode_id}</td>
-                      <td className="px-4 py-1.5 text-slate-700">{c.batch_id}</td>
-                      <td className="px-4 py-1.5 text-right tabular-nums">
+                    <tr
+                      key={c.curve_id}
+                      className="border-b border-[var(--line)]"
+                    >
+                      <td className="py-1.5 pr-2 text-left">{c.curve_id}</td>
+                      <td className="px-2 py-1.5 text-right">{c.electrode_id}</td>
+                      <td className="px-2 py-1.5 text-right">{c.batch_id}</td>
+                      <td className="px-2 py-1.5 text-right">
                         {c.concentration_uM.toFixed(1)}
                       </td>
-                      <td className="px-4 py-1.5 text-right tabular-nums">
+                      <td className="py-1.5 pl-2 text-right">
                         {c.potential_v.length}
-                      </td>
-                      <td className="px-4 py-1.5 text-[11px] text-slate-600">
-                        {c.data_origin}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+          </details>
+
+          <div className="mt-4">
+            <button type="button" onClick={onNext} className="wb-btn">
+              Lanjut ke sinyal
+              <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
         </div>
       )}
@@ -428,12 +310,27 @@ export function DataExplorerView({
   );
 }
 
-interface CVVisualizationViewProps {
+interface SignalStepViewProps {
   dataset: DatasetResponse | null;
+  theme: "light" | "dark";
+  onNext: () => void;
 }
 
-export function CVVisualizationView({ dataset }: CVVisualizationViewProps) {
+export function SignalStepView({
+  dataset,
+  theme,
+  onNext,
+}: SignalStepViewProps) {
+  const [sigTab, setSigTab] = useState<"cv" | "pre">("cv");
   const [selectedElectrode, setSelectedElectrode] = useState<string>("ALL");
+
+  const [curveId, setCurveId] = useState<string>("");
+  const [branch, setBranch] = useState<BranchMode>("forward");
+  const [nPoints, setNPoints] = useState<number>(120);
+  const [airplsLam, setAirplsLam] = useState<number>(1000000);
+  const [preview, setPreview] = useState<PreprocessPreviewResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const electrodes = useMemo(() => {
     if (!dataset) return [];
@@ -449,94 +346,30 @@ export function CVVisualizationView({ dataset }: CVVisualizationViewProps) {
     return list.slice(0, 24);
   }, [dataset, selectedElectrode]);
 
-  const traces: Data[] = useMemo(
+  const maxConc = dataset?.summary.concentration_max_uM ?? 100;
+
+  const cvTraces: Data[] = useMemo(
     () =>
       filteredCurves.map((c) => ({
         type: "scatter",
         mode: "lines",
-        name: `${c.curve_id} (${c.concentration_uM} uM)`,
+        name: `${c.curve_id} (${c.concentration_uM} µM)`,
         x: c.potential_v,
         y: c.current_a.map((i) => i * 1e6),
-        line: { width: 1.6 },
+        line: {
+          width: 1.7,
+          color: blueForConcentration(c.concentration_uM, maxConc),
+        },
         hovertemplate:
-          "<b>%{fullData.name}</b><br>E = %{x:.3f} V<br>I = %{y:.2f} uA<extra></extra>",
+          "<b>%{fullData.name}</b><br>Potensial = %{x:.3f} V<br>Arus = %{y:.2f} µA<extra></extra>",
       })),
-    [filteredCurves]
+    [filteredCurves, maxConc]
   );
 
   if (!dataset) {
     return (
-      <div className="rounded border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
-        Muat dataset terlebih dahulu di tab <span className="font-semibold">Data Explorer</span>{" "}
-        untuk memvisualisasikan kurva Cyclic Voltammetry.
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            Visualisasi Sinyal Cyclic Voltammetry
-          </h1>
-          <p className="mt-1 text-xs text-slate-600">
-            Gunakan drag untuk zoom area puncak oksidasi dan double-click untuk reset.
-            Menampilkan maksimal 24 kurva per tampilan agar responsif.
-          </p>
-        </div>
-        <label className="flex items-center gap-2 text-xs">
-          <span className="font-medium text-slate-700">Filter Elektroda:</span>
-          <select
-            value={selectedElectrode}
-            onChange={(e) => setSelectedElectrode(e.target.value)}
-            className="rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
-          >
-            <option value="ALL">Semua Elektroda</option>
-            {electrodes.map((el) => (
-              <option key={el} value={el}>
-                {el}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <PlotlyChart
-        data={traces}
-        height={460}
-        layout={{
-          title: {
-            text: `Voltammogram Siklik (${dataset.summary.data_origin})`,
-            font: { size: 13 },
-          },
-          xaxis: { title: { text: "Potential E (V)" } },
-          yaxis: { title: { text: "Current I (uA)" } },
-        }}
-      />
-    </div>
-  );
-}
-
-interface PreprocessingViewProps {
-  dataset: DatasetResponse | null;
-}
-
-export function PreprocessingView({ dataset }: PreprocessingViewProps) {
-  const [curveId, setCurveId] = useState<string>("");
-  const [branch, setBranch] = useState<BranchMode>("forward");
-  const [nPoints, setNPoints] = useState<number>(120);
-  const [airplsLam, setAirplsLam] = useState<number>(1000000);
-  const [preview, setPreview] = useState<PreprocessPreviewResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  if (!dataset) {
-    return (
-      <div className="rounded border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
-        Muat dataset terlebih dahulu di tab <span className="font-semibold">Data Explorer</span>{" "}
-        untuk menguji preprocessing <span className="font-mono">CubicSpline</span> &{" "}
-        <span className="font-mono">airPLS</span>.
+      <div className="wb-card py-12 text-center text-[var(--mute)]">
+        Muat dataset terlebih dahulu pada langkah 1 (Data).
       </div>
     );
   }
@@ -563,20 +396,23 @@ export function PreprocessingView({ dataset }: PreprocessingViewProps) {
     }
   }
 
-  const traces: Data[] = preview
+  const preTraces: Data[] = preview
     ? [
         {
           type: "scatter",
           mode: "lines",
-          name: "Resampled (baseline=none)",
+          name: "Asli (CubicSpline, none)",
           x: preview.potential_grid_v,
           y: preview.resampled_none_a.map((v) => v * 1e6),
-          line: { color: "#1d4ed8", width: 2 },
+          line: {
+            color: theme === "dark" ? "#8ca0bc" : "#64748b",
+            width: 1.5,
+          },
         },
         {
           type: "scatter",
           mode: "lines",
-          name: "airPLS Estimated Baseline",
+          name: "Baseline airPLS",
           x: preview.potential_grid_v,
           y: preview.airpls_baseline_a.map((v) => v * 1e6),
           line: { color: "#d97706", width: 1.5, dash: "dash" },
@@ -584,112 +420,193 @@ export function PreprocessingView({ dataset }: PreprocessingViewProps) {
         {
           type: "scatter",
           mode: "lines",
-          name: "airPLS Corrected Signal",
+          name: "Terkoreksi (airPLS)",
           x: preview.potential_grid_v,
           y: preview.airpls_corrected_a.map((v) => v * 1e6),
-          line: { color: "#059669", width: 2 },
+          line: {
+            color: theme === "dark" ? "#60a5fa" : "#1d4ed8",
+            width: 2.1,
+          },
         },
       ]
     : [];
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-          Preprocessing Per-Curve (CubicSpline & airPLS)
-        </h1>
-        <p className="mt-1 text-xs text-slate-600">
-          Transformasi dilakukan secara independen per kurva tanpa mempelajari
-          statistik lintas sampel (aman dari kebocoran data).
-        </p>
+    <div>
+      <h1 className="text-[22px] font-semibold tracking-tight">Sinyal</h1>
+      <p className="mb-4 mt-1 text-[15px] text-[var(--mute)]">
+        {sigTab === "cv"
+          ? "Seret untuk zoom, klik dua kali untuk reset."
+          : "Koreksi baseline per kurva, tanpa belajar statistik antar sampel."}
+      </p>
+
+      <div className="wb-seg mb-4">
+        <button
+          type="button"
+          className={sigTab === "cv" ? "on" : ""}
+          onClick={() => setSigTab("cv")}
+        >
+          Voltammogram
+        </button>
+        <button
+          type="button"
+          className={sigTab === "pre" ? "on" : ""}
+          onClick={() => setSigTab("pre")}
+        >
+          Preprocessing
+        </button>
       </div>
 
-      <div className="grid gap-3 rounded border border-slate-200 bg-white p-4 sm:grid-cols-5">
-        <label className="space-y-1 text-xs">
-          <span className="font-medium text-slate-700">Kurva Target</span>
-          <select
-            value={activeCurveId}
-            onChange={(e) => setCurveId(e.target.value)}
-            className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono"
-          >
-            {dataset.curves.map((c) => (
-              <option key={c.curve_id} value={c.curve_id}>
-                {c.curve_id} ({c.concentration_uM} uM)
-              </option>
-            ))}
-          </select>
-        </label>
+      {sigTab === "cv" ? (
+        <div className="wb-card">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <label className="grid max-w-[220px] gap-1 text-[13px] text-[var(--mute)]">
+              <span>Elektroda</span>
+              <select
+                value={selectedElectrode}
+                onChange={(e) => setSelectedElectrode(e.target.value)}
+                className="wb-select font-mono"
+              >
+                <option value="ALL">Semua</option>
+                {electrodes.map((el) => (
+                  <option key={el} value={el}>
+                    {el}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="text-[12px] text-[var(--mute)]">
+              Menampilkan {filteredCurves.length} kurva
+            </span>
+          </div>
 
-        <label className="space-y-1 text-xs">
-          <span className="font-medium text-slate-700">Branch Scan</span>
-          <select
-            value={branch}
-            onChange={(e) => setBranch(e.target.value as BranchMode)}
-            className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono"
-          >
-            <option value="forward">forward</option>
-            <option value="both">both</option>
-          </select>
-        </label>
-
-        <label className="space-y-1 text-xs">
-          <span className="font-medium text-slate-700">Grid Points</span>
-          <input
-            type="number"
-            min={20}
-            max={400}
-            value={nPoints}
-            onChange={(e) => setNPoints(Number(e.target.value))}
-            className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono"
+          <PlotlyChart
+            data={cvTraces}
+            height={380}
+            theme={theme}
+            layout={{
+              xaxis: { title: { text: "Potensial (V)" } },
+              yaxis: { title: { text: "Arus (µA)" } },
+            }}
           />
-        </label>
 
-        <label className="space-y-1 text-xs">
-          <span className="font-medium text-slate-700">airPLS lambda</span>
-          <input
-            type="number"
-            min={100}
-            step={10000}
-            value={airplsLam}
-            onChange={(e) => setAirplsLam(Number(e.target.value))}
-            className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono"
-          />
-        </label>
-
-        <div className="flex items-end">
-          <button
-            type="button"
-            onClick={handleRunPreview}
-            disabled={loading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-          >
-            <Sliders className="h-3.5 w-3.5" />
-            {loading ? "Memproses..." : "Jalankan Preview"}
-          </button>
+          <div className="mt-3 flex items-center gap-2.5 text-[13px] text-[var(--mute)]">
+            <span>{dataset.summary.concentration_min_uM} µM</span>
+            <i
+              className="h-1.5 w-28 rounded-full"
+              style={{
+                background:
+                  "linear-gradient(90deg, #93c5fd 0%, #3b82f6 50%, #1e3a8a 100%)",
+              }}
+            />
+            <span>{dataset.summary.concentration_max_uM} µM</span>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="wb-card">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="grid min-w-[180px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
+              <span>Kurva</span>
+              <select
+                value={activeCurveId}
+                onChange={(e) => setCurveId(e.target.value)}
+                className="wb-select font-mono"
+              >
+                {dataset.curves.map((c) => (
+                  <option key={c.curve_id} value={c.curve_id}>
+                    {c.curve_id} ({c.concentration_uM} µM)
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid min-w-[120px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
+              <span>Cabang</span>
+              <select
+                value={branch}
+                onChange={(e) => setBranch(e.target.value as BranchMode)}
+                className="wb-select font-mono"
+              >
+                <option value="forward">forward</option>
+                <option value="both">both</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={handleRunPreview}
+              disabled={loading}
+              className="wb-btn"
+            >
+              {loading ? "Memproses..." : "Jalankan"}
+            </button>
+          </div>
 
-      {error && (
-        <div className="rounded border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-          {error}
+          <details className="mt-3.5">
+            <summary className="cursor-pointer text-[14px] text-[var(--mute)]">
+              Pengaturan lanjutan
+            </summary>
+            <div className="mt-3 flex flex-wrap items-end gap-3">
+              <label className="grid min-w-[120px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
+                <span>Grid points</span>
+                <input
+                  type="number"
+                  min={20}
+                  max={400}
+                  value={nPoints}
+                  onChange={(e) => setNPoints(Number(e.target.value))}
+                  className="wb-input font-mono"
+                />
+              </label>
+              <label className="grid min-w-[140px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
+                <span>airPLS lambda</span>
+                <input
+                  type="number"
+                  min={100}
+                  step={10000}
+                  value={airplsLam}
+                  onChange={(e) => setAirplsLam(Number(e.target.value))}
+                  className="wb-input font-mono"
+                />
+              </label>
+            </div>
+          </details>
+
+          {error && (
+            <div className="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-[13px] text-rose-800">
+              {error}
+            </div>
+          )}
+
+          {preview ? (
+            <div className="mt-4">
+              <PlotlyChart
+                data={preTraces}
+                height={360}
+                theme={theme}
+                layout={{
+                  xaxis: { title: { text: "Potensial Grid (V)" } },
+                  yaxis: { title: { text: "Arus (µA)" } },
+                }}
+              />
+              <div className="mt-2.5 text-[13px] text-[var(--mute)]">
+                Abu: asli (resampled). Putus-putus: baseline airPLS. Biru:
+                terkoreksi.
+              </div>
+            </div>
+          ) : (
+            <div className="mt-4 rounded-lg border border-dashed border-[var(--line)] py-10 text-center text-[13px] text-[var(--mute)]">
+              Klik <b>Jalankan</b> untuk membandingkan kurva sebelum dan sesudah
+              koreksi baseline <span className="font-mono">airPLS</span>.
+            </div>
+          )}
         </div>
       )}
 
-      {preview && (
-        <PlotlyChart
-          data={traces}
-          height={440}
-          layout={{
-            title: {
-              text: `Perbandingan Baseline: ${preview.curve_id} (branch=${preview.branch}, N=${preview.n_points})`,
-              font: { size: 13 },
-            },
-            xaxis: { title: { text: "Potential Grid E (V)" } },
-            yaxis: { title: { text: "Current I (uA)" } },
-          }}
-        />
-      )}
+      <div className="mt-4">
+        <button type="button" onClick={onNext} className="wb-btn">
+          Lanjut ke model
+          <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
     </div>
   );
 }
-

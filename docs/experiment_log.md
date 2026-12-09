@@ -12,3 +12,4 @@
 | 2026-12-09 | PHASE 5 | Implementasi `evaluate.py` (MAE, RMSE, R2, NRMSE, bootstrap CI, residual, log JSON) & `explain.py` (SHAP + permutation control) | Selesai | Seluruh unit test dan `ruff` lulus |
 | 2026-12-09 | PHASE 6 | Implementasi purwarupa dashboard Streamlit 8 halaman (`app/main.py` & `app/components/`) | Selesai | `AppTest` empty state, plot smoke test, seluruh `pytest`, dan `ruff` lulus |
 | 2026-12-09 | PHASE 7 | Finalisasi `README.md`, verifikasi integrasi lokal penuh, dan kesiapan onboarding data BRIN | Selesai | Seluruh 57 test dan `ruff` lulus setelah edit final |
+| 2026-12-09 | PHASE 8 | Implementasi arsitektur web terpisah (`api/` FastAPI + `api/Dockerfile` + `web/` Next.js 4-step Shade of Blue Workbench) | Selesai | `64 passed` (`pytest`), `ruff` bersih, `tsc`/`eslint`/`next build` lulus, uji integrasi lokal CORS OK |
