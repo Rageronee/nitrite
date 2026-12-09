@@ -17,7 +17,7 @@ import pytest
         "pybaselines",
         "matplotlib",
         "seaborn",
-        "streamlit",
+        "fastapi",
         "yaml",
     ],
 )

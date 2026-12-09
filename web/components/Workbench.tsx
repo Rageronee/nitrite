@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Activity,
   ArrowRight,
@@ -8,7 +8,9 @@ import {
   BookOpen,
   Cpu,
   Database,
+  Link2,
   Moon,
+  RefreshCw,
   Sun,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -20,7 +22,12 @@ import {
 } from "@/components/ModelingAndExplainViews";
 import { BrandMark } from "@/components/graphics";
 import { ActionButton, Chip, PageHeader } from "@/components/ui";
-import { checkHealth } from "@/lib/api";
+import {
+  checkHealth,
+  DEFAULT_API_BASE_URL,
+  getApiBaseUrl,
+  setApiBaseUrl,
+} from "@/lib/api";
 import type {
   DatasetResponse,
   ExperimentRunRecord,
@@ -71,10 +78,43 @@ export function Workbench() {
   );
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState<boolean>(true);
+  const [apiMenuOpen, setApiMenuOpen] = useState(false);
+  const [apiUrlInput, setApiUrlInput] = useState("");
+  const apiMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [dataset, setDataset] = useState<DatasetResponse | null>(null);
   const [runs, setRuns] = useState<ExperimentRunRecord[]>([]);
   const [activeRun, setActiveRun] = useState<ExperimentRunRecord | null>(null);
+
+  useEffect(() => {
+    if (!apiMenuOpen) return;
+    function onPointerDown(e: MouseEvent) {
+      if (apiMenuRef.current && !apiMenuRef.current.contains(e.target as Node)) {
+        setApiMenuOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setApiMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [apiMenuOpen]);
+
+  async function refreshHealth() {
+    setHealthLoading(true);
+    try {
+      const h = await checkHealth();
+      setHealth(h);
+    } catch {
+      setHealth(null);
+    } finally {
+      setHealthLoading(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -205,20 +245,24 @@ export function Workbench() {
                 {provenance.label}
               </Chip>
 
-              <span
-                className="inline-flex h-8 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2.5 text-[12px] font-medium text-[var(--mute)]"
+              <button
+                type="button"
+                onClick={() => void refreshHealth()}
+                disabled={healthLoading}
+                className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2.5 text-[12px] font-medium text-[var(--mute)] transition hover:border-[var(--acc)] hover:text-[var(--ink)] active:scale-95 disabled:cursor-wait"
                 role="status"
                 aria-live="polite"
+                aria-label="Periksa ulang koneksi API"
                 title={
                   health
-                    ? "API"
+                    ? "API terhubung — klik untuk memeriksa ulang"
                     : healthLoading
-                      ? "API..."
-                      : "API"
+                      ? "Memeriksa koneksi API..."
+                      : "API offline — klik untuk coba hubungkan ulang"
                 }
               >
                 <span className="relative flex h-2 w-2">
-                  {health && (
+                  {health && !healthLoading && (
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--ok)] opacity-60" />
                   )}
                   <span
@@ -232,13 +276,72 @@ export function Workbench() {
                   />
                 </span>
                 <span className="hidden sm:inline">
-                  {health
-                    ? "API"
-                    : healthLoading
-                      ? "Menghubungi..."
-                      : "API"}
+                  {healthLoading ? "Menghubungi..." : "API"}
                 </span>
-              </span>
+                <RefreshCw
+                  className={`h-3 w-3 text-[var(--mute)] ${
+                    healthLoading ? "animate-spin text-[var(--acc)]" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <div ref={apiMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setApiUrlInput(getApiBaseUrl());
+                    setApiMenuOpen((prev) => !prev);
+                  }}
+                  aria-label="Atur URL API backend"
+                  title="Atur URL API backend (Pinggy / Colab / localhost)"
+                  className={`grid h-8 w-8 cursor-pointer place-items-center rounded-lg border bg-[var(--bg)] text-[var(--ink)] transition hover:border-[var(--acc)] hover:text-[var(--acc)] active:scale-95 ${
+                    apiMenuOpen ? "border-[var(--acc)] text-[var(--acc)]" : "border-[var(--line)]"
+                  }`}
+                >
+                  <Link2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+
+                {apiMenuOpen && (
+                  <div className="wb-popover wb-pop-in absolute right-0 top-[calc(100%+8px)] z-50 w-[min(340px,calc(100vw-2rem))] p-3.5">
+                    <p className="text-[13px] font-semibold">URL API Backend</p>
+                    <p className="mt-0.5 text-[11.5px] text-[var(--mute)]">
+                      Tempel URL Pinggy / Cloudflare Tunnel tanpa perlu redeploy Vercel.
+                    </p>
+                    <input
+                      type="url"
+                      value={apiUrlInput}
+                      onChange={(e) => setApiUrlInput(e.target.value)}
+                      placeholder="https://xxxx.free.pinggy.link"
+                      className="wb-input mt-2.5 font-mono text-[12.5px]"
+                    />
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setApiBaseUrl(null);
+                          setApiUrlInput(DEFAULT_API_BASE_URL);
+                          setApiMenuOpen(false);
+                          void refreshHealth();
+                        }}
+                        className="cursor-pointer text-[12px] text-[var(--mute)] hover:text-[var(--ink)]"
+                      >
+                        Reset default
+                      </button>
+                      <ActionButton
+                        className="wb-btn-sm"
+                        onClick={() => {
+                          setApiBaseUrl(apiUrlInput);
+                          setApiMenuOpen(false);
+                          void refreshHealth();
+                        }}
+                      >
+                        Simpan &amp; Cek
+                      </ActionButton>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"

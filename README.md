@@ -30,8 +30,7 @@ Workspace_Project_Skripsi/
 ├── src/nitrit/             # io, synth, preprocess, features, splits, models, evaluate, explain
 ├── api/                    # FastAPI REST wrapper + Dockerfile (HF Spaces, port 7860)
 ├── web/                    # Next.js + TypeScript + Tailwind + Plotly Workbench (Vercel)
-├── app/                    # Purwarupa dashboard Streamlit 8 halaman (fallback lokal)
-├── tests/                  # Suite unit test, AppTest, dan uji anti-kebocoran data
+├── tests/                  # Suite unit test, API, dan uji anti-kebocoran data
 ├── reports/                # figures/, tables/, experiments/ (dikecualikan dari Git)
 └── docs/                   # methodology.md, data_dictionary.md, assumptions.md, experiment_log.md
 ```
@@ -46,19 +45,16 @@ Prasyarat: `uv` dan Git.
 # 1. Sinkronisasi virtual environment (.venv) dan seluruh dependensi
 uv sync
 
-# 2. Jalankan seluruh suite pengujian otomatis (unit test, anti-leakage, AppTest)
+# 2. Jalankan seluruh suite pengujian otomatis (unit test, anti-leakage, API)
 uv run pytest
 
 # 3. Jalankan pemeriksaan linter
 uv run ruff check
 
-# 4a. Jalankan Web UI modern (FastAPI + Next.js) di 2 terminal terpisah:
+# 4. Jalankan Web UI modern (FastAPI + Next.js) di 2 terminal terpisah:
 uv run uvicorn api.main:app --host 0.0.0.0 --port 8000
 # Terminal 2:
 cd web; npm install; npm run dev
-
-# 4b. Atau jalankan purwarupa dashboard Streamlit (fallback ringan)
-uv run streamlit run app/main.py
 ```
 
 ---
