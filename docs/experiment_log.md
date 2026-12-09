@@ -9,3 +9,4 @@
 | 2026-12-08 | PHASE 2 | Implementasi `io.py` (validasi skema) & `synth.py` (generator CV sintetis `SYNTHETIC / TEST ONLY`) | Selesai | Seluruh unit test (`test_io.py`, `test_synth.py`, `test_smoke.py`) dan `ruff` lulus |
 | 2026-12-09 | PHASE 3 | Implementasi `preprocess.py` (cubic spline, `airPLS`, `CVSignalPreprocessor`) & `features.py` | Selesai | Seluruh unit test (`test_preprocess.py`, `test_features.py`, dll.) dan `ruff` lulus |
 | 2026-12-09 | PHASE 4 | Implementasi `splits.py` (`GroupKFold`/`LOGO`), `models.py` (5 model + nested CV), & `test_no_leakage.py` | Selesai | Seluruh unit test dan `ruff` lulus; bebas kebocoran data terverifikasi |
+| 2026-12-09 | PHASE 5 | Implementasi `evaluate.py` (MAE, RMSE, R2, NRMSE, bootstrap CI, residual, log JSON) & `explain.py` (SHAP + permutation control) | Selesai | Seluruh unit test dan `ruff` lulus |
