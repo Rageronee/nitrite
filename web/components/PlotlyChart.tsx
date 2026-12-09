@@ -57,8 +57,24 @@ export function PlotlyChart({
 
     const effectiveHeight = compact ? Math.min(height, 280) : height;
     const defaultMargin = compact
-      ? { l: 46, r: 10, t: 28, b: 40 }
-      : { l: 54, r: 16, t: 24, b: 44 };
+      ? { l: 54, r: 12, t: 28, b: 50 }
+      : { l: 66, r: 18, t: 24, b: 56 };
+
+    const rawXTitle = layout?.xaxis?.title;
+    const mergedXTitle =
+      typeof rawXTitle === "string"
+        ? { text: rawXTitle, standoff: compact ? 10 : 14 }
+        : rawXTitle
+          ? { standoff: compact ? 10 : 14, ...rawXTitle }
+          : undefined;
+
+    const rawYTitle = layout?.yaxis?.title;
+    const mergedYTitle =
+      typeof rawYTitle === "string"
+        ? { text: rawYTitle, standoff: compact ? 8 : 12 }
+        : rawYTitle
+          ? { standoff: compact ? 8 : 12, ...rawYTitle }
+          : undefined;
 
     import("plotly.js-dist-min").then((Plotly) => {
       if (!active || !containerRef.current) return;
@@ -82,6 +98,7 @@ export function PlotlyChart({
           linecolor: lineColor,
           automargin: true,
           ...(layout?.xaxis ?? {}),
+          ...(mergedXTitle ? { title: mergedXTitle } : {}),
         },
         yaxis: {
           gridcolor: gridColor,
@@ -89,6 +106,7 @@ export function PlotlyChart({
           linecolor: lineColor,
           automargin: true,
           ...(layout?.yaxis ?? {}),
+          ...(mergedYTitle ? { title: mergedYTitle } : {}),
         },
         legend: {
           bgcolor: legendBg,

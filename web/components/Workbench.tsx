@@ -3,7 +3,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Activity,
+  ArrowRight,
   BarChart3,
+  BookOpen,
   Cpu,
   Database,
   Moon,
@@ -11,12 +13,13 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { DataStepView, SignalStepView } from "@/components/DataAndSignalViews";
+import { GuideView } from "@/components/GuideView";
 import {
   ModelStepView,
   ResultsStepView,
 } from "@/components/ModelingAndExplainViews";
 import { BrandMark } from "@/components/graphics";
-import { Chip } from "@/components/ui";
+import { ActionButton, Chip, PageHeader } from "@/components/ui";
 import { checkHealth } from "@/lib/api";
 import type {
   DatasetResponse,
@@ -24,13 +27,20 @@ import type {
   HealthResponse,
 } from "@/lib/types";
 
-type StepId = 0 | 1 | 2 | 3;
+type StepId = 0 | 1 | 2 | 3 | 4;
 
-const STEPS: ReadonlyArray<{ id: StepId; label: string; icon: LucideIcon }> = [
-  { id: 0, label: "Data", icon: Database },
-  { id: 1, label: "Sinyal", icon: Activity },
-  { id: 2, label: "Model", icon: Cpu },
-  { id: 3, label: "Hasil", icon: BarChart3 },
+const STEPS: ReadonlyArray<{
+  id: StepId;
+  label: string;
+  shortLabel: string;
+  icon: LucideIcon;
+  group: "workflow" | "docs";
+}> = [
+  { id: 0, label: "Data", shortLabel: "Data", icon: Database, group: "workflow" },
+  { id: 1, label: "Sinyal", shortLabel: "Sinyal", icon: Activity, group: "workflow" },
+  { id: 2, label: "Model", shortLabel: "Model", icon: Cpu, group: "workflow" },
+  { id: 3, label: "Hasil", shortLabel: "Hasil", icon: BarChart3, group: "workflow" },
+  { id: 4, label: "Tata Cara", shortLabel: "Panduan", icon: BookOpen, group: "docs" },
 ];
 
 const SYNTH_TOOLTIP =
@@ -111,88 +121,94 @@ export function Workbench() {
     dataset !== null,
     dataset !== null,
     activeRun !== null,
+    true,
   ];
 
   const provenance = !dataset
     ? { label: "Belum ada data", tone: "mute" as const, title: undefined }
     : dataset.is_synthetic
       ? {
-          label: "SYNTHETIC · TEST ONLY",
-          tone: "warn" as const,
-          title: SYNTH_TOOLTIP,
-        }
+        label: "SYNTHETIC TEST",
+        tone: "warn" as const,
+        title: SYNTH_TOOLTIP,
+      }
       : {
-          label: dataset.summary.data_origin,
-          tone: "ok" as const,
-          title: undefined,
-        };
+        label: dataset.summary.data_origin,
+        tone: "ok" as const,
+        title: undefined,
+      };
 
-  function renderStepButtons(compact: boolean) {
-    return STEPS.map((s) => {
-      const on = step === s.id;
-      const unlocked = canEnter[s.id];
-      const Icon = s.icon;
-      return (
-        <button
-          key={s.id}
-          type="button"
-          disabled={!unlocked}
-          aria-current={on ? "step" : undefined}
-          aria-label={`Langkah ${s.id + 1}: ${s.label}${
-            unlocked ? "" : " (terkunci)"
+  function renderSidebarItem(s: (typeof STEPS)[number]) {
+    const on = step === s.id;
+    const unlocked = canEnter[s.id];
+    const Icon = s.icon;
+    return (
+      <button
+        key={s.id}
+        type="button"
+        disabled={!unlocked}
+        aria-current={on ? "step" : undefined}
+        onClick={() => {
+          setStep(s.id);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        className={`group relative flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-150 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40 ${
+          on
+            ? "bg-[var(--acc-soft)] text-[var(--acc)]"
+            : unlocked
+              ? "text-[var(--mute)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]"
+              : "text-[var(--mute)]"
+        }`}
+      >
+        {on && (
+          <span
+            aria-hidden="true"
+            className="absolute bottom-1.5 left-0 top-1.5 w-[3px] rounded-r-full bg-[var(--acc)]"
+          />
+        )}
+        <Icon
+          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+            on ? "text-[var(--acc)]" : "group-hover:translate-x-0.5"
           }`}
-          onClick={() => {
-            setStep(s.id);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-          className={`flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
-            compact ? "px-2 py-1.5 text-[12px]" : "px-3 py-1.5 text-[13px]"
-          } ${
-            on
-              ? "bg-[var(--acc-soft)] text-[var(--acc)]"
-              : unlocked
-                ? "text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--ink)]"
-                : "text-[var(--mute)]"
-          }`}
-        >
-          <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{s.label}</span>
-        </button>
-      );
-    });
+          aria-hidden="true"
+        />
+        <span className="truncate">{s.label}</span>
+      </button>
+    );
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--ink)]">
-      <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--card)]/95 backdrop-blur-sm">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-14 items-center justify-between gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr]">
-            <div className="flex min-w-0 items-center gap-2.5 lg:justify-self-start">
-              <BrandMark className="h-6 w-6 shrink-0 text-[var(--acc)]" />
-              <div className="flex min-w-0 items-baseline gap-2">
-                <span className="truncate text-[14.5px] font-semibold tracking-tight">
+      <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--card)]/90 backdrop-blur-md">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex h-14 items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <BrandMark className="h-7 w-7 shrink-0 text-[var(--acc)]" />
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-[15px] font-semibold leading-none tracking-tight">
                   Nitrit CV
                 </span>
-                <span className="hidden text-[12px] text-[var(--mute)] xl:inline">
+                <span
+                  aria-hidden="true"
+                  className="hidden h-3.5 w-px bg-[var(--line)] sm:inline-block"
+                />
+                <span className="hidden text-[12.5px] leading-none text-[var(--mute)] sm:inline">
                   Voltammetri RGO
                 </span>
               </div>
             </div>
 
-            <nav
-              aria-label="Langkah workbench"
-              className="hidden items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] p-1 lg:flex lg:justify-self-center"
-            >
-              {renderStepButtons(false)}
-            </nav>
-
-            <div className="flex shrink-0 items-center gap-2 sm:gap-2.5 lg:justify-self-end">
-              <Chip tone={provenance.tone} title={provenance.title}>
+            <div className="flex shrink-0 items-center gap-2">
+              <Chip
+                tone={provenance.tone}
+                title={provenance.title}
+                className="h-8"
+              >
                 {provenance.label}
               </Chip>
 
               <span
-                className="flex items-center gap-1.5 text-[12.5px] text-[var(--mute)]"
+                className="inline-flex h-8 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2.5 text-[12px] font-medium text-[var(--mute)]"
                 role="status"
                 aria-live="polite"
                 title={
@@ -203,16 +219,21 @@ export function Workbench() {
                       : "API offline"
                 }
               >
-                <i
-                  aria-hidden="true"
-                  className={`h-2 w-2 rounded-full ${
-                    health
-                      ? "bg-[var(--ok)]"
-                      : healthLoading
-                        ? "bg-amber-500"
-                        : "bg-rose-500"
-                  }`}
-                />
+                <span className="relative flex h-2 w-2">
+                  {health && (
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--ok)] opacity-60" />
+                  )}
+                  <span
+                    aria-hidden="true"
+                    className={`relative inline-flex h-2 w-2 rounded-full ${
+                      health
+                        ? "bg-[var(--ok)]"
+                        : healthLoading
+                          ? "bg-amber-500"
+                          : "bg-rose-500"
+                    }`}
+                  />
+                </span>
                 <span className="hidden sm:inline">
                   {health
                     ? "API terhubung"
@@ -235,7 +256,7 @@ export function Workbench() {
                     ? "Aktifkan mode gelap"
                     : "Aktifkan mode terang"
                 }
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-[var(--line)] bg-transparent text-[var(--ink)] transition hover:border-[var(--acc)] hover:text-[var(--acc)]"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] transition hover:border-[var(--acc)] hover:text-[var(--acc)] active:scale-95"
               >
                 {theme === "light" ? (
                   <Moon className="h-4 w-4" aria-hidden="true" />
@@ -247,49 +268,141 @@ export function Workbench() {
           </div>
 
           <nav
-            aria-label="Langkah workbench mobile"
-            className="grid grid-cols-4 gap-1 border-t border-[var(--line)] py-1.5 lg:hidden"
+            aria-label="Navigasi mobile"
+            className="grid grid-cols-5 gap-1 border-t border-[var(--line)] py-1.5 lg:hidden"
           >
-            {renderStepButtons(true)}
+            {STEPS.map((s) => {
+              const on = step === s.id;
+              const unlocked = canEnter[s.id];
+              const Icon = s.icon;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={!unlocked}
+                  aria-current={on ? "step" : undefined}
+                  onClick={() => {
+                    setStep(s.id);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className={`flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40 sm:flex-row sm:gap-1.5 sm:text-[12px] ${
+                    on
+                      ? "bg-[var(--acc-soft)] text-[var(--acc)]"
+                      : "text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{s.shortLabel}</span>
+                </button>
+              );
+            })}
           </nav>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        <div key={step} className="wb-fade">
-          {step === 0 && (
-            <DataStepView
-              dataset={dataset}
-              onDatasetLoaded={handleDatasetLoaded}
-              onNext={() => setStep(1)}
-            />
-          )}
-          {step === 1 && (
-            <SignalStepView
-              dataset={dataset}
-              theme={theme}
-              onNext={() => setStep(2)}
-            />
-          )}
-          {step === 2 && (
-            <ModelStepView
-              dataset={dataset}
-              lastRun={activeRun}
-              onExperimentComplete={handleExperimentComplete}
-              onNext={() => setStep(3)}
-            />
-          )}
-          {step === 3 && (
-            <ResultsStepView
-              dataset={dataset}
-              activeRun={activeRun}
-              runs={runs}
-              theme={theme}
-              onSelectRun={(r) => setActiveRun(r)}
-            />
-          )}
+      <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <PageHeader
+          title={
+            step === 0
+              ? "Data"
+              : step === 1
+                ? "Sinyal"
+                : step === 2
+                  ? "Model"
+                  : step === 3
+                    ? "Hasil"
+                    : "Tata Cara & Variabel"
+          }
+          description={
+            step === 0
+              ? "Muat dataset sintetis atau unggah berkas CSV/TSV (diproses di memori)."
+              : step === 1
+                ? "Inspeksi voltammogram dan pratinjau koreksi baseline airPLS per kurva."
+                : step === 2
+                  ? "Validasi berbasis grup elektroda; scaler dan tuning hanya di-fit pada fold latih."
+                  : step === 3
+                    ? activeRun
+                      ? `${activeRun.is_synthetic ? "Data sintetis (uji alur kerja)" : `Data ${activeRun.data_origin}`} · ${activeRun.n_folds} fold · ${activeRun.n_features} fitur`
+                      : "Evaluasi, interpretabilitas SHAP, dan kontrol negatif."
+                    : "Panduan ringkas alur eksperimen dan arti setiap parameter pada Nitrit CV Workbench."
+          }
+          actions={
+            step === 0 && dataset ? (
+              <ActionButton onClick={() => setStep(1)} icon={ArrowRight} iconAfter>
+                Lanjut ke Sinyal
+              </ActionButton>
+            ) : step === 1 && dataset ? (
+              <ActionButton onClick={() => setStep(2)} icon={ArrowRight} iconAfter>
+                Lanjut ke Model
+              </ActionButton>
+            ) : step === 2 && activeRun ? (
+              <ActionButton onClick={() => setStep(3)} icon={ArrowRight} iconAfter>
+                Lihat Hasil
+              </ActionButton>
+            ) : undefined
+          }
+        />
+
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          <aside className="hidden w-52 shrink-0 lg:block">
+            <nav
+              aria-label="Navigasi utama"
+              className="sticky top-[78px] space-y-5 rounded-xl border border-[var(--line)] bg-[var(--card)] p-2.5 shadow-[var(--shadow-sm)]"
+            >
+              <div>
+                <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--mute)]">
+                  Alur Kerja
+                </p>
+                <div className="space-y-0.5">
+                  {STEPS.filter((s) => s.group === "workflow").map(
+                    renderSidebarItem
+                  )}
+                </div>
+              </div>
+
+              <div className="border-t border-[var(--line)] pt-3">
+                <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--mute)]">
+                  Referensi
+                </p>
+                <div className="space-y-0.5">
+                  {STEPS.filter((s) => s.group === "docs").map(
+                    renderSidebarItem
+                  )}
+                </div>
+              </div>
+            </nav>
+          </aside>
+
+          <main className="min-w-0 flex-1">
+            <div key={step} className="wb-fade">
+              {step === 0 && (
+                <DataStepView
+                  dataset={dataset}
+                  onDatasetLoaded={handleDatasetLoaded}
+                />
+              )}
+              {step === 1 && <SignalStepView dataset={dataset} theme={theme} />}
+              {step === 2 && (
+                <ModelStepView
+                  dataset={dataset}
+                  lastRun={activeRun}
+                  onExperimentComplete={handleExperimentComplete}
+                />
+              )}
+              {step === 3 && (
+                <ResultsStepView
+                  dataset={dataset}
+                  activeRun={activeRun}
+                  runs={runs}
+                  theme={theme}
+                  onSelectRun={(r) => setActiveRun(r)}
+                />
+              )}
+              {step === 4 && <GuideView />}
+            </div>
+          </main>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

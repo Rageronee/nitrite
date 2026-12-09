@@ -356,13 +356,55 @@ body {
 }
 
 .wb-fade {
-  animation: wb-in 0.18s ease-out;
+  animation: wb-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+.wb-pop-in {
+  transform-origin: top center;
+  animation: wb-pop 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.wb-bar-grow {
+  transform-origin: left center;
+  animation: wb-scale-x 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.wb-stagger > * {
+  animation: wb-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.wb-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.wb-stagger > *:nth-child(2) { animation-delay: 45ms; }
+.wb-stagger > *:nth-child(3) { animation-delay: 90ms; }
+.wb-stagger > *:nth-child(4) { animation-delay: 135ms; }
 
 @keyframes wb-in {
   from {
     opacity: 0;
-    transform: translateY(3px);
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wb-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wb-scale-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
   }
 }
 
@@ -376,7 +418,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wb-fade {
+  .wb-fade,
+  .wb-pop-in,
+  .wb-bar-grow,
+  .wb-stagger > * {
     animation: none;
   }
 }

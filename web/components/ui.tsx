@@ -191,7 +191,7 @@ export function CustomSelect<T extends string>({
       {open && !disabled && (
         <div
           role="listbox"
-          className="wb-popover wb-fade absolute left-0 right-0 top-[calc(100%+5px)] z-40 max-h-60 overflow-y-auto p-1"
+          className="wb-popover wb-pop-in absolute left-0 right-0 top-[calc(100%+5px)] z-40 max-h-60 overflow-y-auto p-1"
         >
           {options.map((opt) => {
             const active = opt.value === value;
@@ -324,7 +324,7 @@ export function CustomMultiSelect({
       </button>
 
       {open && (
-        <div className="wb-popover wb-fade absolute left-0 right-0 top-[calc(100%+5px)] z-40 overflow-hidden">
+        <div className="wb-popover wb-pop-in absolute left-0 right-0 top-[calc(100%+5px)] z-40 overflow-hidden">
           <div className="flex items-center justify-between border-b border-[var(--line)] px-2.5 py-1.5 text-[11.5px]">
             <button
               type="button"
@@ -503,7 +503,7 @@ export function ActionButton({
       {...rest}
       disabled={disabled || loading}
       className={cx(
-        "wb-btn",
+        "wb-btn active:scale-[0.985]",
         variant === "ghost" && "wb-btn-ghost",
         fullWidth && "w-full",
         className
@@ -608,10 +608,12 @@ export function Note({
 export function Chip({
   tone = "mute",
   title,
+  className,
   children,
 }: {
   tone?: "mute" | "warn" | "ok";
   title?: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -620,7 +622,8 @@ export function Chip({
       className={cx(
         "wb-chip",
         tone === "warn" && "wb-chip-warn",
-        tone === "ok" && "wb-chip-ok"
+        tone === "ok" && "wb-chip-ok",
+        className
       )}
     >
       {children}

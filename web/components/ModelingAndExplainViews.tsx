@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowRight,
   ChartLine,
   Play,
   ShieldCheck,
@@ -24,7 +23,6 @@ import {
   FieldGroup,
   KpiCard,
   Note,
-  PageHeader,
   SegTabs,
   TableShell,
 } from "@/components/ui";
@@ -64,14 +62,12 @@ interface ModelStepViewProps {
   dataset: DatasetResponse | null;
   lastRun: ExperimentRunRecord | null;
   onExperimentComplete: (record: ExperimentRunRecord) => void;
-  onNext: () => void;
 }
 
 export function ModelStepView({
   dataset,
   lastRun,
   onExperimentComplete,
-  onNext,
 }: ModelStepViewProps) {
   const [modelName, setModelName] = useState<ModelName>("random_forest");
   const [strategy, setStrategy] = useState<ValidationStrategy>("group_kfold");
@@ -86,16 +82,10 @@ export function ModelStepView({
 
   if (!dataset) {
     return (
-      <div>
-        <PageHeader
-          title="Model"
-          description="Validasi per elektroda; scaler hanya dilatih di fold latih."
-        />
-        <EmptyPanel
-          title="Dataset belum dimuat"
-          description="Kembali ke langkah Data untuk membuat atau mengunggah dataset."
-        />
-      </div>
+      <EmptyPanel
+        title="Dataset belum dimuat"
+        description="Kembali ke langkah Data untuk membuat atau mengunggah dataset."
+      />
     );
   }
 
@@ -144,18 +134,6 @@ export function ModelStepView({
 
   return (
     <div>
-      <PageHeader
-        title="Model"
-        description="Validasi berbasis grup elektroda; scaler dan tuning hanya di-fit pada fold latih."
-        actions={
-          lastRun ? (
-            <ActionButton onClick={onNext} icon={ArrowRight} iconAfter>
-              Lihat Hasil
-            </ActionButton>
-          ) : undefined
-        }
-      />
-
       <div
         className={`grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] ${
           lastRun ? "lg:items-start" : "lg:items-stretch"
@@ -295,7 +273,7 @@ export function ModelStepView({
               actions={<Chip tone="ok">Selesai</Chip>}
             />
 
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div className="wb-stagger grid grid-cols-2 gap-3 md:grid-cols-4">
               <KpiCard
                 label="RMSE"
                 value={lastRun.metrics.rmse.toFixed(2)}
@@ -462,16 +440,10 @@ export function ResultsStepView({
 
   if (!activeRun || !dataset) {
     return (
-      <div>
-        <PageHeader
-          title="Hasil"
-          description="Evaluasi, interpretabilitas SHAP, dan kontrol negatif."
-        />
-        <EmptyPanel
-          title="Belum ada hasil"
-          description="Latih model pada langkah Model untuk melihat evaluasi, SHAP, dan uji permutasi."
-        />
-      </div>
+      <EmptyPanel
+        title="Belum ada hasil"
+        description="Latih model pada langkah Model untuk melihat evaluasi, SHAP, dan uji permutasi."
+      />
     );
   }
 
@@ -550,15 +522,6 @@ export function ResultsStepView({
 
   return (
     <div>
-      <PageHeader
-        title="Hasil"
-        description={
-          activeRun.is_synthetic
-            ? `${MODEL_LABELS[activeRun.model_name]} · Data sintetis (uji alur kerja)`
-            : `${MODEL_LABELS[activeRun.model_name]} · Data ${activeRun.data_origin}`
-        }
-      />
-
       <SegTabs
         label="Tampilan hasil"
         value={resTab}
@@ -727,10 +690,11 @@ export function ResultsStepView({
                     </span>
                     <div className="col-span-2 h-2 overflow-hidden rounded-full bg-[var(--bg)] sm:col-span-1">
                       <i
-                        className="block h-full rounded-full"
+                        className="wb-bar-grow block h-full rounded-full"
                         style={{
                           width: `${Math.max(4, (f.mean_abs_shap / maxShap) * 100)}%`,
                           background: "var(--acc)",
+                          animationDelay: `${shapRes.top_features.indexOf(f) * 35}ms`,
                         }}
                       />
                     </div>
@@ -817,7 +781,7 @@ export function ResultsStepView({
                   <span>Model asli</span>
                   <div className="col-span-2 h-2.5 overflow-hidden rounded-full bg-[var(--bg)] sm:col-span-1">
                     <i
-                      className="block h-full rounded-full"
+                      className="wb-bar-grow block h-full rounded-full"
                       style={{
                         width: `${Math.max(4, (permRes.real_rmse / maxPermRmse) * 100)}%`,
                         background: "var(--acc)",
@@ -832,10 +796,11 @@ export function ResultsStepView({
                   <span>Diacak (rata-rata)</span>
                   <div className="col-span-2 h-2.5 overflow-hidden rounded-full bg-[var(--bg)] sm:col-span-1">
                     <i
-                      className="block h-full rounded-full opacity-60"
+                      className="wb-bar-grow block h-full rounded-full opacity-60"
                       style={{
                         width: `${Math.max(4, (permRes.mean_permuted_rmse / maxPermRmse) * 100)}%`,
                         background: "var(--mute)",
+                        animationDelay: "90ms",
                       }}
                     />
                   </div>
