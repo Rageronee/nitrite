@@ -52,16 +52,21 @@ export function PlotlyChart({
           size: 12,
           color: fontColor,
         },
+        // Caller layout wins over defaults, but axis/legend styling is always merged
+        // (spreading `layout` last would otherwise drop grid/zeroline colours).
+        ...layout,
         xaxis: {
           gridcolor: gridColor,
           zerolinecolor: lineColor,
           linecolor: lineColor,
+          automargin: true,
           ...(layout?.xaxis ?? {}),
         },
         yaxis: {
           gridcolor: gridColor,
           zerolinecolor: lineColor,
           linecolor: lineColor,
+          automargin: true,
           ...(layout?.yaxis ?? {}),
         },
         legend: {
@@ -71,7 +76,6 @@ export function PlotlyChart({
           font: { size: 11 },
           ...(layout?.legend ?? {}),
         },
-        ...layout,
       };
 
       const mergedConfig: Partial<Config> = {

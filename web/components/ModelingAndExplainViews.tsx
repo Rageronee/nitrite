@@ -1,9 +1,35 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import {
+  Activity,
+  ArrowRight,
+  ChartLine,
+  Cpu,
+  Gauge,
+  Play,
+  ShieldCheck,
+  Sparkles,
+  Table2,
+} from "lucide-react";
 import type { Data } from "plotly.js-dist-min";
 import { useState } from "react";
 import { PlotlyChart } from "@/components/PlotlyChart";
+import {
+  ActionButton,
+  Card,
+  CardHeader,
+  CheckToggle,
+  Chip,
+  EmptyPanel,
+  ErrorNote,
+  Field,
+  FieldGroup,
+  KpiCard,
+  Note,
+  PageHeader,
+  SegTabs,
+  TableShell,
+} from "@/components/ui";
 import { explainPermutation, explainShap, trainGroupCV } from "@/lib/api";
 import type {
   BaselineMethod,
@@ -17,13 +43,24 @@ import type {
   ValidationStrategy,
 } from "@/lib/types";
 
-const MODEL_OPTIONS: { value: ModelName; label: string }[] = [
+const MODEL_OPTIONS: ReadonlyArray<{ value: ModelName; label: string }> = [
   { value: "random_forest", label: "Random forest" },
   { value: "extra_trees", label: "Extra trees" },
   { value: "svr_rbf", label: "SVR (RBF)" },
-  { value: "linear_regression_multifeature", label: "Linear regression (multi-fitur)" },
+  {
+    value: "linear_regression_multifeature",
+    label: "Linear regression (multi-fitur)",
+  },
   { value: "baseline_single_peak", label: "Baseline single peak" },
 ];
+
+const MODEL_LABELS: Record<ModelName, string> = {
+  random_forest: "Random forest",
+  extra_trees: "Extra trees",
+  svr_rbf: "SVR (RBF)",
+  linear_regression_multifeature: "Linear regression (multi-fitur)",
+  baseline_single_peak: "Baseline single peak",
+};
 
 interface ModelStepViewProps {
   dataset: DatasetResponse | null;
@@ -51,8 +88,16 @@ export function ModelStepView({
 
   if (!dataset) {
     return (
-      <div className="wb-card py-12 text-center text-[var(--mute)]">
-        Muat dataset terlebih dahulu pada langkah 1 (Data).
+      <div>
+        <PageHeader
+          icon={Cpu}
+          title="Model"
+          description="Validasi dibagi per elektroda; scaler hanya dilatih di fold latih."
+        />
+        <EmptyPanel
+          title="Dataset belum dimuat"
+          description="Kembali ke langkah 1 untuk membuat atau mengunggah dataset terlebih dahulu."
+        />
       </div>
     );
   }
@@ -102,57 +147,54 @@ export function ModelStepView({
 
   return (
     <div>
-      <h1 className="text-[22px] font-semibold tracking-tight">Model</h1>
-      <p className="mb-5 mt-1 text-[15px] text-[var(--mute)]">
-        Validasi dibagi per elektroda, scaler hanya dilatih di fold latih.
-      </p>
+      <PageHeader
+        icon={Cpu}
+        title="Model"
+        description="Validasi dibagi per elektroda; scaler dan tuning hanya dilatih di fold latih."
+      />
 
-      <div className="wb-card">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="grid min-w-[160px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-            <span>Algoritma</span>
-            <select
-              value={modelName}
-              onChange={(e) => setModelName(e.target.value as ModelName)}
-              className="wb-select"
-            >
-              {MODEL_OPTIONS.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid min-w-[150px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-            <span>Validasi</span>
-            <select
-              value={strategy}
-              onChange={(e) =>
-                setStrategy(e.target.value as ValidationStrategy)
+      <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
+        <Card>
+          <CardHeader
+            icon={Cpu}
+            title="Konfigurasi model"
+            description="Seluruh parameter terlihat; tidak ada yang tersembunyi."
+          />
+
+          <FieldGroup title="Algoritma & validasi">
+            <Field label="Algoritma">
+              <select
+                value={modelName}
+                onChange={(e) => setModelName(e.target.value as ModelName)}
+                className="wb-select"
+              >
+                {MODEL_OPTIONS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Validasi">
+              <select
+                value={strategy}
+                onChange={(e) =>
+                  setStrategy(e.target.value as ValidationStrategy)
+                }
+                className="wb-select"
+              >
+                <option value="group_kfold">GroupKFold</option>
+                <option value="leave_one_group_out">Leave one group out</option>
+              </select>
+            </Field>
+            <Field
+              label="Jumlah split"
+              hint={
+                strategy === "leave_one_group_out"
+                  ? "Diabaikan untuk Leave-one-group-out."
+                  : "Jumlah fold GroupKFold."
               }
-              className="wb-select"
             >
-              <option value="group_kfold">GroupKFold</option>
-              <option value="leave_one_group_out">Leave one group out</option>
-            </select>
-          </label>
-          <button
-            type="button"
-            onClick={handleTrain}
-            disabled={loading}
-            className="wb-btn"
-          >
-            {loading ? "Melatih model..." : "Latih model"}
-          </button>
-        </div>
-
-        <details className="mt-3.5">
-          <summary className="cursor-pointer text-[14px] text-[var(--mute)]">
-            Pengaturan lanjutan
-          </summary>
-          <div className="mt-3 flex flex-wrap items-end gap-3">
-            <label className="grid min-w-[110px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-              <span>Jumlah split</span>
               <input
                 type="number"
                 min={2}
@@ -161,9 +203,11 @@ export function ModelStepView({
                 onChange={(e) => setNSplits(Number(e.target.value))}
                 className="wb-input font-mono"
               />
-            </label>
-            <label className="grid min-w-[110px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-              <span>Baseline</span>
+            </Field>
+          </FieldGroup>
+
+          <FieldGroup title="Sinyal & fitur">
+            <Field label="Baseline">
               <select
                 value={baselineMethod}
                 onChange={(e) =>
@@ -174,9 +218,15 @@ export function ModelStepView({
                 <option value="none">none</option>
                 <option value="airpls">airPLS</option>
               </select>
-            </label>
-            <label className="grid min-w-[120px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-              <span>Fitur</span>
+            </Field>
+            <Field
+              label="Representasi fitur"
+              hint={
+                modelName === "baseline_single_peak"
+                  ? "Baseline single peak selalu memakai satu fitur peak_current_a."
+                  : "Otomatis mengikuti default tiap algoritma."
+              }
+            >
               <select
                 value={
                   modelName === "baseline_single_peak"
@@ -194,9 +244,8 @@ export function ModelStepView({
                 <option value="peak">peak</option>
                 <option value="single_peak">single_peak</option>
               </select>
-            </label>
-            <label className="grid min-w-[110px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-              <span>Cabang</span>
+            </Field>
+            <Field label="Cabang">
               <select
                 value={branch}
                 onChange={(e) => setBranch(e.target.value as BranchMode)}
@@ -205,9 +254,8 @@ export function ModelStepView({
                 <option value="forward">forward</option>
                 <option value="both">both</option>
               </select>
-            </label>
-            <label className="grid min-w-[110px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-              <span>Grid points</span>
+            </Field>
+            <Field label="Grid points">
               <input
                 type="number"
                 min={20}
@@ -216,66 +264,87 @@ export function ModelStepView({
                 onChange={(e) => setNPoints(Number(e.target.value))}
                 className="wb-input font-mono"
               />
-            </label>
-          </div>
+            </Field>
+          </FieldGroup>
 
-          <label className="mt-3 flex items-center gap-2 text-[13px] text-[var(--mute)]">
-            <input
-              type="checkbox"
+          <FieldGroup title="Tuning">
+            <CheckToggle
               checked={nestedCv}
-              onChange={(e) => setNestedCv(e.target.checked)}
-              className="h-4 w-4 accent-[var(--acc)]"
+              onChange={setNestedCv}
+              label="Tuning hyperparameter bersarang"
+              description="Inner CV berbasis grup di dalam setiap fold latih. Lebih lambat."
             />
-            Tuning hyperparameter bersarang (lebih lambat)
-          </label>
-        </details>
+          </FieldGroup>
 
-        {error && (
-          <div className="mt-4 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-[13px] text-rose-800">
-            {error}
+          <div className="mt-5">
+            <ActionButton
+              onClick={handleTrain}
+              loading={loading}
+              icon={Play}
+              fullWidth
+            >
+              Latih model
+            </ActionButton>
           </div>
+
+          <ErrorNote message={error} />
+        </Card>
+
+        {lastRun ? (
+          <Card>
+            <CardHeader
+              icon={ShieldCheck}
+              title="Hasil pelatihan terakhir"
+              description={`${MODEL_LABELS[lastRun.model_name]} · ${lastRun.n_folds} fold · ${lastRun.n_features} fitur · ${lastRun.resolved_outer_strategy}`}
+              actions={<Chip tone="ok">Selesai</Chip>}
+            />
+
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <KpiCard
+                icon={Gauge}
+                label="RMSE"
+                value={lastRun.metrics.rmse.toFixed(2)}
+                unit="µM"
+              />
+              <KpiCard
+                icon={ChartLine}
+                label="MAE"
+                value={lastRun.metrics.mae.toFixed(2)}
+                unit="µM"
+              />
+              <KpiCard
+                icon={Activity}
+                label="R²"
+                value={lastRun.metrics.r2.toFixed(3)}
+              />
+              <KpiCard
+                icon={Gauge}
+                label="NRMSE"
+                value={(lastRun.metrics.nrmse * 100).toFixed(2)}
+                unit="%"
+              />
+            </div>
+
+            {lastRun.is_synthetic && (
+              <Note>
+                Angka ini berasal dari data sintetis dan hanya untuk uji alur
+                kerja, bukan klaim performa penelitian.
+              </Note>
+            )}
+
+            <div className="mt-4 flex justify-end">
+              <ActionButton onClick={onNext} icon={ArrowRight} iconAfter>
+                Lihat hasil
+              </ActionButton>
+            </div>
+          </Card>
+        ) : (
+          <EmptyPanel
+            title="Belum ada model dilatih"
+            description="Pilih konfigurasi lalu klik Latih model. Metrik ringkas akan muncul di sini."
+          />
         )}
       </div>
-
-      {lastRun && (
-        <div className="wb-card mt-4">
-          <p className="mb-3 font-medium text-[var(--ok)]">
-            Selesai: {lastRun.model_name.replaceAll("_", " ")},{" "}
-            {lastRun.n_folds} fold, {lastRun.n_features} fitur (
-            {lastRun.resolved_outer_strategy})
-          </p>
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="wb-kpi-item">
-              <b className="block text-[22px] font-semibold tabular-nums">
-                {lastRun.metrics.rmse.toFixed(2)}
-              </b>
-              <span className="text-[13px] text-[var(--mute)]">RMSE (µM)</span>
-            </div>
-            <div className="wb-kpi-item">
-              <b className="block text-[22px] font-semibold tabular-nums">
-                {lastRun.metrics.mae.toFixed(2)}
-              </b>
-              <span className="text-[13px] text-[var(--mute)]">MAE (µM)</span>
-            </div>
-            <div className="wb-kpi-item">
-              <b className="block text-[22px] font-semibold tabular-nums">
-                {lastRun.metrics.r2.toFixed(3)}
-              </b>
-              <span className="text-[13px] text-[var(--mute)]">R²</span>
-            </div>
-            <div className="wb-kpi-item">
-              <b className="block text-[22px] font-semibold tabular-nums">
-                {(lastRun.metrics.nrmse * 100).toFixed(2)}%
-              </b>
-              <span className="text-[13px] text-[var(--mute)]">NRMSE</span>
-            </div>
-          </div>
-          <button type="button" onClick={onNext} className="wb-btn">
-            Lihat hasil
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
-      )}
     </div>
   );
 }
@@ -315,29 +384,46 @@ export function ResultsStepView({
 
   if (!activeRun || !dataset) {
     return (
-      <div className="wb-card py-12 text-center text-[var(--mute)]">
-        Latih model terlebih dahulu pada langkah 3 (Model) untuk melihat hasil.
+      <div>
+        <PageHeader
+          icon={ChartLine}
+          title="Hasil"
+          description="Evaluasi, interpretabilitas, dan kontrol negatif dalam satu tempat."
+        />
+        <EmptyPanel
+          title="Belum ada hasil"
+          description="Latih model terlebih dahulu pada langkah 3 (Model) untuk melihat evaluasi, SHAP, dan uji permutasi."
+        />
       </div>
     );
   }
 
   const accColor = theme === "dark" ? "#60a5fa" : "#1d4ed8";
   const muteColor = theme === "dark" ? "#64748b" : "#94a3b8";
+  const ci = activeRun.bootstrap_ci;
 
-  const yTrue = activeRun.residuals.map((r) => r.y_true);
-  const yPred = activeRun.residuals.map((r) => r.y_pred);
+  const residuals = activeRun.residuals;
+  const yTrue = residuals.map((r) => r.y_true);
+  const yPred = residuals.map((r) => r.y_pred);
   const minVal = Math.min(...yTrue, ...yPred);
   const maxVal = Math.max(...yTrue, ...yPred);
-  const ci = activeRun.bootstrap_ci;
+  const lineLo = minVal === maxVal ? minVal - 1 : minVal;
+  const lineHi = minVal === maxVal ? maxVal + 1 : maxVal;
+
+  function ciRange(key: string, digits: number, scale = 1): string | null {
+    const entry = ci?.[key];
+    if (!entry) return null;
+    return `${(entry[0] * scale).toFixed(digits)}–${(entry[1] * scale).toFixed(digits)}`;
+  }
 
   const scatterData: Data[] = [
     {
       type: "scatter",
       mode: "markers",
-      name: "Prediksi Out-of-Fold",
+      name: "Prediksi out-of-fold",
       x: yTrue,
       y: yPred,
-      text: activeRun.residuals.map(
+      text: residuals.map(
         (r) => `${r.curve_id} (${r.group}, fold ${r.fold})`
       ),
       marker: { color: accColor, size: 8, opacity: 0.85 },
@@ -348,9 +434,35 @@ export function ResultsStepView({
       type: "scatter",
       mode: "lines",
       name: "Ideal (y = x)",
-      x: [minVal, maxVal],
-      y: [minVal, maxVal],
+      x: [lineLo, lineHi],
+      y: [lineLo, lineHi],
       line: { color: muteColor, width: 1.4, dash: "dash" },
+      hoverinfo: "skip",
+    },
+  ];
+
+  const residualData: Data[] = [
+    {
+      type: "scatter",
+      mode: "markers",
+      name: "Residual",
+      x: yTrue,
+      y: residuals.map((r) => r.residual),
+      text: residuals.map(
+        (r) => `${r.curve_id} (${r.group}, fold ${r.fold})`
+      ),
+      marker: { color: accColor, size: 8, opacity: 0.85 },
+      hovertemplate:
+        "<b>%{text}</b><br>Aktual: %{x:.2f} µM<br>Residual: %{y:.2f} µM<extra></extra>",
+    },
+    {
+      type: "scatter",
+      mode: "lines",
+      name: "Nol",
+      x: [lineLo, lineHi],
+      y: [0, 0],
+      line: { color: muteColor, width: 1.2, dash: "dash" },
+      hoverinfo: "skip",
     },
   ];
 
@@ -413,152 +525,166 @@ export function ResultsStepView({
     ? Math.max(permRes.real_rmse, permRes.mean_permuted_rmse, 1e-9)
     : 1;
 
+  const rmseCi = ciRange("rmse", 2);
+  const maeCi = ciRange("mae", 2);
+  const r2Ci = ciRange("r2", 3);
+  const nrmseCi = ciRange("nrmse", 1, 100);
+
   return (
     <div>
-      <h1 className="text-[22px] font-semibold tracking-tight">Hasil</h1>
-      <p className="mb-4 mt-1 text-[15px] text-[var(--mute)]">
-        {activeRun.is_synthetic
-          ? "Semua angka dari data sintetis. Hanya untuk uji alur kerja."
-          : `Hasil evaluasi pada data ${activeRun.data_origin} (sesi memori aktif).`}
-      </p>
+      <PageHeader
+        icon={ChartLine}
+        title="Hasil"
+        description={
+          activeRun.is_synthetic
+            ? "Semua angka dari data sintetis. Hanya untuk uji alur kerja."
+            : `Hasil evaluasi pada data ${activeRun.data_origin} (sesi memori aktif).`
+        }
+      />
 
-      <div className="wb-seg mb-4">
-        {(
-          [
-            ["eval", "Evaluasi"],
-            ["shap", "SHAP"],
-            ["perm", "Uji permutasi"],
-            ["hist", "Riwayat"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            className={resTab === key ? "on" : ""}
-            onClick={() => setResTab(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <SegTabs
+        label="Tampilan hasil"
+        value={resTab}
+        onChange={setResTab}
+        options={[
+          { value: "eval", label: "Evaluasi", icon: ChartLine },
+          { value: "shap", label: "SHAP", icon: Sparkles },
+          { value: "perm", label: "Uji permutasi", icon: ShieldCheck },
+          { value: "hist", label: "Riwayat", icon: Table2 },
+        ]}
+      />
 
-      {error && (
-        <div className="mb-4 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-[13px] text-rose-800">
-          {error}
-        </div>
-      )}
+      <ErrorNote message={error} />
 
       {resTab === "eval" && (
         <div>
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="wb-kpi-item">
-              <b className="block text-[22px] font-semibold tabular-nums">
-                {activeRun.metrics.rmse.toFixed(2)}
-              </b>
-              <span className="text-[13px] text-[var(--mute)]">
-                RMSE µM
-                {ci?.rmse
-                  ? `, CI ${ci.rmse[0].toFixed(2)} sampai ${ci.rmse[1].toFixed(2)}`
-                  : ""}
-              </span>
-            </div>
-            <div className="wb-kpi-item">
-              <b className="block text-[22px] font-semibold tabular-nums">
-                {activeRun.metrics.mae.toFixed(2)}
-              </b>
-              <span className="text-[13px] text-[var(--mute)]">
-                MAE µM
-                {ci?.mae
-                  ? `, CI ${ci.mae[0].toFixed(2)} sampai ${ci.mae[1].toFixed(2)}`
-                  : ""}
-              </span>
-            </div>
-            <div className="wb-kpi-item">
-              <b className="block text-[22px] font-semibold tabular-nums">
-                {activeRun.metrics.r2.toFixed(3)}
-              </b>
-              <span className="text-[13px] text-[var(--mute)]">
-                R²
-                {ci?.r2
-                  ? `, CI ${ci.r2[0].toFixed(3)} sampai ${ci.r2[1].toFixed(3)}`
-                  : ""}
-              </span>
-            </div>
-            <div className="wb-kpi-item">
-              <b className="block text-[22px] font-semibold tabular-nums">
-                {(activeRun.metrics.nrmse * 100).toFixed(2)}%
-              </b>
-              <span className="text-[13px] text-[var(--mute)]">
-                NRMSE
-                {ci?.nrmse
-                  ? `, CI ${(ci.nrmse[0] * 100).toFixed(1)} sampai ${(ci.nrmse[1] * 100).toFixed(1)}`
-                  : ""}
-              </span>
-            </div>
-          </div>
-
-          <div className="wb-card">
-            <PlotlyChart
-              data={scatterData}
-              height={340}
-              theme={theme}
-              layout={{
-                xaxis: { title: { text: "Aktual (µM)" } },
-                yaxis: { title: { text: "Prediksi (µM)" } },
-              }}
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <KpiCard
+              icon={Gauge}
+              label="RMSE"
+              value={activeRun.metrics.rmse.toFixed(2)}
+              unit="µM"
+              sub={
+                rmseCi
+                  ? `CI 95%: ${rmseCi} µM`
+                  : "CI bootstrap tidak tersedia"
+              }
             />
-
-            <details className="mt-4">
-              <summary className="cursor-pointer text-[14px] text-[var(--mute)]">
-                Tabel residual per kurva ({activeRun.residuals.length})
-              </summary>
-              <div className="mt-3 max-h-[260px] overflow-auto">
-                <table className="w-full border-collapse text-[13px] tabular-nums">
-                  <thead>
-                    <tr className="border-b border-[var(--line)] text-[var(--mute)]">
-                      <th className="py-1.5 pr-2 text-left font-medium">Kurva</th>
-                      <th className="px-2 py-1.5 text-right font-medium">Grup</th>
-                      <th className="px-2 py-1.5 text-right font-medium">Aktual</th>
-                      <th className="px-2 py-1.5 text-right font-medium">
-                        Prediksi
-                      </th>
-                      <th className="py-1.5 pl-2 text-right font-medium">
-                        Residual
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="font-mono">
-                    {activeRun.residuals.map((r) => (
-                      <tr
-                        key={r.curve_id}
-                        className="border-b border-[var(--line)]"
-                      >
-                        <td className="py-1.5 pr-2 text-left">{r.curve_id}</td>
-                        <td className="px-2 py-1.5 text-right">{r.group}</td>
-                        <td className="px-2 py-1.5 text-right">
-                          {r.y_true.toFixed(2)}
-                        </td>
-                        <td className="px-2 py-1.5 text-right">
-                          {r.y_pred.toFixed(2)}
-                        </td>
-                        <td className="py-1.5 pl-2 text-right">
-                          {r.residual.toFixed(2)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
+            <KpiCard
+              icon={ChartLine}
+              label="MAE"
+              value={activeRun.metrics.mae.toFixed(2)}
+              unit="µM"
+              sub={
+                maeCi ? `CI 95%: ${maeCi} µM` : "CI bootstrap tidak tersedia"
+              }
+            />
+            <KpiCard
+              icon={Activity}
+              label="R²"
+              value={activeRun.metrics.r2.toFixed(3)}
+              sub={r2Ci ? `CI 95%: ${r2Ci}` : "CI bootstrap tidak tersedia"}
+            />
+            <KpiCard
+              icon={Gauge}
+              label="NRMSE"
+              value={(activeRun.metrics.nrmse * 100).toFixed(2)}
+              unit="%"
+              sub={
+                nrmseCi
+                  ? `CI 95%: ${nrmseCi}%`
+                  : "CI bootstrap tidak tersedia"
+              }
+            />
           </div>
+
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader
+                icon={ChartLine}
+                title="Aktual vs Prediksi"
+                description="Prediksi out-of-fold; garis putus-putus menunjukkan ideal y = x."
+              />
+              <PlotlyChart
+                data={scatterData}
+                height={320}
+                theme={theme}
+                layout={{
+                  margin: { l: 56, r: 16, t: 16, b: 48 },
+                  xaxis: { title: { text: "Aktual (µM)" } },
+                  yaxis: { title: { text: "Prediksi (µM)" } },
+                }}
+              />
+            </Card>
+            <Card>
+              <CardHeader
+                icon={Activity}
+                title="Residual"
+                description="Selisih aktual − prediksi per kurva; garis putus-putus = nol."
+              />
+              <PlotlyChart
+                data={residualData}
+                height={320}
+                theme={theme}
+                layout={{
+                  margin: { l: 56, r: 16, t: 16, b: 48 },
+                  xaxis: { title: { text: "Aktual (µM)" } },
+                  yaxis: { title: { text: "Residual (µM)" } },
+                }}
+              />
+            </Card>
+          </div>
+
+          <Card className="mt-4">
+            <CardHeader
+              icon={Table2}
+              title="Residual per kurva"
+              description={`${residuals.length} kurva · grup validasi ${activeRun.resolved_outer_strategy}`}
+            />
+            <TableShell maxHeightClass="max-h-72" minWidthClass="min-w-[600px]">
+              <thead>
+                <tr>
+                  <th>Kurva</th>
+                  <th>Grup</th>
+                  <th>Fold</th>
+                  <th>Aktual</th>
+                  <th>Prediksi</th>
+                  <th>Residual</th>
+                </tr>
+              </thead>
+              <tbody className="font-mono text-[12.5px]">
+                {residuals.map((r) => (
+                  <tr key={r.curve_id}>
+                    <td>{r.curve_id}</td>
+                    <td>{r.group}</td>
+                    <td>{r.fold}</td>
+                    <td>{r.y_true.toFixed(2)}</td>
+                    <td>{r.y_pred.toFixed(2)}</td>
+                    <td>
+                      {r.residual > 0 ? "+" : ""}
+                      {r.residual.toFixed(2)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </TableShell>
+          </Card>
         </div>
       )}
 
       {resTab === "shap" && (
-        <div className="wb-card">
-          <div className="mb-4 flex flex-wrap items-end gap-3">
-            <label className="grid min-w-[160px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-              <span>Model SHAP</span>
+        <Card>
+          <CardHeader
+            icon={Sparkles}
+            title="Atribusi SHAP"
+            description="Kontribusi fitur dihitung pada ruang fitur ter-scale yang sama dengan model."
+            actions={
+              shapRes ? <Chip tone="ok">{shapRes.explainer_type}</Chip> : undefined
+            }
+          />
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <Field label="Model SHAP" className="flex-1">
               <select
                 value={shapModel}
                 onChange={(e) =>
@@ -573,9 +699,8 @@ export function ResultsStepView({
                 </option>
                 <option value="svr_rbf">svr_rbf</option>
               </select>
-            </label>
-            <label className="grid min-w-[120px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-              <span>Representasi</span>
+            </Field>
+            <Field label="Representasi" className="sm:w-44">
               <select
                 value={shapRep}
                 onChange={(e) =>
@@ -586,29 +711,30 @@ export function ResultsStepView({
                 <option value="curve">curve</option>
                 <option value="peak">peak</option>
               </select>
-            </label>
-            <button
-              type="button"
+            </Field>
+            <ActionButton
               onClick={handleRunShap}
-              disabled={shapLoading}
-              className="wb-btn"
+              loading={shapLoading}
+              icon={Sparkles}
             >
-              {shapLoading ? "Menghitung..." : "Hitung SHAP"}
-            </button>
+              Hitung SHAP
+            </ActionButton>
           </div>
+          <p className="mt-2 font-mono text-[12px] text-[var(--mute)]">
+            Parameter tetap: cabang forward · grid 80 titik · baseline none.
+          </p>
 
           {shapRes ? (
-            <div>
-              <div className="mb-3 text-[12px] font-mono text-[var(--mute)]">
-                Explainer: {shapRes.explainer_type}
-              </div>
+            <div className="mt-4">
               <div className="space-y-2">
                 {shapRes.top_features.map((f) => (
                   <div
                     key={f.feature_name}
-                    className="grid grid-cols-[120px_1fr_64px] items-center gap-2.5 text-[13px] font-mono"
+                    className="grid grid-cols-[minmax(88px,120px)_1fr_56px] items-center gap-2.5 text-[12.5px] font-mono"
                   >
-                    <span className="truncate">{f.feature_name}</span>
+                    <span className="truncate" title={f.feature_name}>
+                      {f.feature_name}
+                    </span>
                     <i
                       className="block h-2.5 rounded-full"
                       style={{
@@ -622,23 +748,29 @@ export function ResultsStepView({
                   </div>
                 ))}
               </div>
-              <div className="mt-4 rounded-lg bg-[var(--warnbg)] px-3.5 py-2.5 text-[13px] text-[var(--warn)]">
-                {shapRes.limitations_note}
-              </div>
+              <Note>{shapRes.limitations_note}</Note>
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-[var(--line)] py-8 text-center text-[13px] text-[var(--mute)]">
-              Klik <b>Hitung SHAP</b> untuk melihat atribusi fitur potensial.
+            <div className="mt-4">
+              <EmptyPanel
+                title="Belum ada atribusi SHAP"
+                description="Klik Hitung SHAP untuk melihat fitur potensial paling berpengaruh."
+              />
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {resTab === "perm" && (
-        <div className="wb-card">
-          <div className="mb-4 flex flex-wrap items-end gap-3">
-            <label className="grid min-w-[160px] flex-1 gap-1 text-[13px] text-[var(--mute)]">
-              <span>Model kontrol negatif</span>
+        <Card>
+          <CardHeader
+            icon={ShieldCheck}
+            title="Kontrol negatif (uji permutasi)"
+            description="Label target diacak untuk memastikan pipeline tidak menghasilkan performa semu."
+          />
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <Field label="Model kontrol negatif" className="flex-1">
               <select
                 value={permModel}
                 onChange={(e) => setPermModel(e.target.value as ModelName)}
@@ -650,23 +782,8 @@ export function ResultsStepView({
                   </option>
                 ))}
               </select>
-            </label>
-            <button
-              type="button"
-              onClick={handleRunPerm}
-              disabled={permLoading}
-              className="wb-btn"
-            >
-              {permLoading ? "Menguji..." : "Jalankan uji"}
-            </button>
-          </div>
-
-          <details className="mb-4">
-            <summary className="cursor-pointer text-[14px] text-[var(--mute)]">
-              Jumlah permutasi
-            </summary>
-            <label className="mt-2 grid max-w-[160px] gap-1 text-[13px] text-[var(--mute)]">
-              <span>Permutasi</span>
+            </Field>
+            <Field label="Jumlah permutasi" className="sm:w-40">
               <input
                 type="number"
                 min={2}
@@ -675,13 +792,45 @@ export function ResultsStepView({
                 onChange={(e) => setNPerm(Number(e.target.value))}
                 className="wb-input font-mono"
               />
-            </label>
-          </details>
+            </Field>
+            <ActionButton
+              onClick={handleRunPerm}
+              loading={permLoading}
+              icon={Play}
+            >
+              Jalankan uji
+            </ActionButton>
+          </div>
+          <p className="mt-2 font-mono text-[12px] text-[var(--mute)]">
+            Parameter tetap: cabang forward · grid 60 titik · GroupKFold 5 fold.
+          </p>
 
           {permRes ? (
-            <div>
-              <div className="space-y-2.5">
-                <div className="grid grid-cols-[140px_1fr_64px] items-center gap-2.5 text-[14px]">
+            <div className="mt-4">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <KpiCard
+                  icon={Gauge}
+                  label="RMSE model asli"
+                  value={permRes.real_rmse.toFixed(2)}
+                  unit="µM"
+                />
+                <KpiCard
+                  icon={Activity}
+                  label="RMSE diacak"
+                  value={permRes.mean_permuted_rmse.toFixed(2)}
+                  unit="µM"
+                  sub="Rata-rata label teracak"
+                />
+                <KpiCard
+                  icon={ShieldCheck}
+                  label="p-value"
+                  value={permRes.empirical_p_value_rmse.toFixed(3)}
+                  sub={`dari ${permRes.n_permutations} permutasi`}
+                />
+              </div>
+
+              <div className="mt-4 space-y-2.5">
+                <div className="grid grid-cols-[minmax(96px,140px)_1fr_64px] items-center gap-2.5 text-[13px]">
                   <span>Model asli</span>
                   <i
                     className="block h-2.5 rounded-full"
@@ -694,7 +843,7 @@ export function ResultsStepView({
                     {permRes.real_rmse.toFixed(2)}
                   </span>
                 </div>
-                <div className="grid grid-cols-[140px_1fr_64px] items-center gap-2.5 text-[14px]">
+                <div className="grid grid-cols-[minmax(96px,140px)_1fr_64px] items-center gap-2.5 text-[13px]">
                   <span>Diacak (rata-rata)</span>
                   <i
                     className="block h-2.5 rounded-full opacity-50"
@@ -708,69 +857,80 @@ export function ResultsStepView({
                   </span>
                 </div>
               </div>
-              <p className="mt-3.5 text-[14px] text-[var(--mute)]">
-                RMSE dalam µM, R² asli {permRes.real_r2.toFixed(3)}, p ={" "}
+
+              <Note tone="info">
+                RMSE dalam µM. R² model asli {permRes.real_r2.toFixed(3)}; p ={" "}
                 {permRes.empirical_p_value_rmse.toFixed(3)} dari{" "}
-                {permRes.n_permutations} permutasi.
-              </p>
+                {permRes.n_permutations} permutasi. p kecil menunjukkan performa
+                asli lebih baik daripada label teracak.
+              </Note>
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-[var(--line)] py-8 text-center text-[13px] text-[var(--mute)]">
-              Klik <b>Jalankan uji</b> untuk memverifikasi pipeline tidak
-              menghasilkan performa semu.
+            <div className="mt-4">
+              <EmptyPanel
+                title="Belum ada hasil uji"
+                description="Klik Jalankan uji untuk membandingkan performa model asli dengan label yang diacak."
+              />
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {resTab === "hist" && (
-        <div className="wb-card">
-          <div className="max-h-[320px] overflow-auto">
-            <table className="w-full border-collapse text-[13px] tabular-nums">
-              <thead>
-                <tr className="border-b border-[var(--line)] text-[var(--mute)]">
-                  <th className="py-2 pr-2 text-left font-medium">Waktu</th>
-                  <th className="px-2 py-2 text-left font-medium">Model</th>
-                  <th className="px-2 py-2 text-right font-medium">RMSE</th>
-                  <th className="px-2 py-2 text-right font-medium">MAE</th>
-                  <th className="px-2 py-2 text-right font-medium">R²</th>
-                  <th className="py-2 pl-2 text-right font-medium">Aksi</th>
+        <Card>
+          <CardHeader
+            icon={Table2}
+            title="Riwayat eksperimen sesi"
+            description={`${runs.length} pelatihan tersimpan di memori sesi ini.`}
+          />
+          <TableShell maxHeightClass="max-h-80" minWidthClass="min-w-[640px]">
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Model</th>
+                <th>RMSE</th>
+                <th>MAE</th>
+                <th>R²</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="font-mono text-[12.5px]">
+              {runs.map((r) => (
+                <tr
+                  key={r.run_id}
+                  className={
+                    r.run_id === activeRun.run_id
+                      ? "bg-[var(--acc-soft)]"
+                      : undefined
+                  }
+                >
+                  <td className="text-[var(--mute)]">{r.timestamp}</td>
+                  <td>{r.model_name}</td>
+                  <td>{r.metrics.rmse.toFixed(3)}</td>
+                  <td>{r.metrics.mae.toFixed(3)}</td>
+                  <td>{r.metrics.r2.toFixed(3)}</td>
+                  <td>
+                    <ActionButton
+                      variant="ghost"
+                      className="wb-btn-sm"
+                      onClick={() => {
+                        onSelectRun(r);
+                        setResTab("eval");
+                      }}
+                    >
+                      Lihat
+                    </ActionButton>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="font-mono">
-                {runs.map((r) => (
-                  <tr key={r.run_id} className="border-b border-[var(--line)]">
-                    <td className="py-2 pr-2 text-left text-[var(--mute)]">
-                      {r.timestamp}
-                    </td>
-                    <td className="px-2 py-2 text-left">{r.model_name}</td>
-                    <td className="px-2 py-2 text-right">
-                      {r.metrics.rmse.toFixed(3)}
-                    </td>
-                    <td className="px-2 py-2 text-right">
-                      {r.metrics.mae.toFixed(3)}
-                    </td>
-                    <td className="px-2 py-2 text-right">
-                      {r.metrics.r2.toFixed(3)}
-                    </td>
-                    <td className="py-2 pl-2 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectRun(r);
-                          setResTab("eval");
-                        }}
-                        className="wb-btn wb-btn-ghost px-2.5 py-1 text-[12px]"
-                      >
-                        Lihat
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              ))}
+            </tbody>
+          </TableShell>
+          {runs.length === 0 && (
+            <p className="mt-3 text-[13px] text-[var(--mute)]">
+              Belum ada riwayat pelatihan pada sesi ini.
+            </p>
+          )}
+        </Card>
       )}
     </div>
   );
