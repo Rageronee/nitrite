@@ -191,7 +191,7 @@ export function CustomSelect<T extends string>({
       {open && !disabled && (
         <div
           role="listbox"
-          className="wb-popover wb-pop-in absolute left-0 right-0 top-[calc(100%+5px)] z-40 max-h-60 overflow-y-auto p-1"
+          className="wb-popover wb-pop-in absolute left-0 right-0 top-[calc(100%+6px)] z-40 max-h-64 space-y-1 overflow-y-auto p-1.5"
         >
           {options.map((opt) => {
             const active = opt.value === value;
@@ -206,7 +206,7 @@ export function CustomSelect<T extends string>({
                   setOpen(false);
                 }}
                 className={cx(
-                  "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors",
+                  "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors",
                   mono && "font-mono",
                   active
                     ? "bg-[var(--acc-soft)] font-medium text-[var(--acc)]"
@@ -324,8 +324,8 @@ export function CustomMultiSelect({
       </button>
 
       {open && (
-        <div className="wb-popover wb-pop-in absolute left-0 right-0 top-[calc(100%+5px)] z-40 overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[var(--line)] px-2.5 py-1.5 text-[11.5px]">
+        <div className="wb-popover wb-pop-in absolute left-0 right-0 top-[calc(100%+6px)] z-40 overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[var(--line)] px-3 py-2 text-[11.5px]">
             <button
               type="button"
               onClick={() => onChange(options.map((o) => o.value))}
@@ -343,7 +343,7 @@ export function CustomMultiSelect({
           </div>
 
           {options.length > 6 && (
-            <div className="border-b border-[var(--line)] p-1.5">
+            <div className="border-b border-[var(--line)] p-2">
               <div className="relative">
                 <Search
                   className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--mute)]"
@@ -354,13 +354,13 @@ export function CustomMultiSelect({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Cari..."
-                  className="w-full rounded-md border border-[var(--line)] bg-[var(--bg)] py-1 pl-7 pr-2 text-[12.5px] text-[var(--ink)] outline-none focus:border-[var(--acc)]"
+                  className="w-full rounded-md border border-[var(--line)] bg-[var(--bg)] py-1.5 pl-7 pr-2 text-[12.5px] text-[var(--ink)] outline-none focus:border-[var(--acc)]"
                 />
               </div>
             </div>
           )}
 
-          <div role="listbox" className="max-h-52 overflow-y-auto p-1">
+          <div role="listbox" className="max-h-56 space-y-1 overflow-y-auto p-1.5">
             {filteredOptions.length > 0 ? (
               filteredOptions.map((opt) => {
                 const checked = values.includes(opt.value);
@@ -372,7 +372,7 @@ export function CustomMultiSelect({
                     aria-selected={checked}
                     onClick={() => toggleValue(opt.value)}
                     className={cx(
-                      "flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors",
+                      "flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors",
                       mono && "font-mono",
                       checked
                         ? "bg-[var(--acc-soft)] text-[var(--ink)]"
@@ -454,7 +454,7 @@ export function KpiCard({
 }: {
   icon?: LucideIcon;
   label: string;
-  value: string | number;
+  value: ReactNode;
   unit?: string;
   sub?: string;
 }) {
@@ -478,6 +478,42 @@ export function KpiCard({
       )}
     </div>
   );
+}
+
+export function AnimatedNumber({
+  value,
+  decimals = 2,
+  durationMs = 580,
+}: {
+  value: number;
+  decimals?: number;
+  durationMs?: number;
+}) {
+  const [display, setDisplay] = useState(value);
+
+  useEffect(() => {
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+
+    let rafId = 0;
+    const start = performance.now();
+
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(value * eased);
+      if (progress < 1) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [value, durationMs]);
+
+  return <>{display.toFixed(decimals)}</>;
 }
 
 export function ActionButton({

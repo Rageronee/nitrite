@@ -36,12 +36,12 @@ const STEPS: ReadonlyArray<{
   icon: LucideIcon;
   group: "workflow" | "docs";
 }> = [
-  { id: 0, label: "Data", shortLabel: "Data", icon: Database, group: "workflow" },
-  { id: 1, label: "Sinyal", shortLabel: "Sinyal", icon: Activity, group: "workflow" },
-  { id: 2, label: "Model", shortLabel: "Model", icon: Cpu, group: "workflow" },
-  { id: 3, label: "Hasil", shortLabel: "Hasil", icon: BarChart3, group: "workflow" },
-  { id: 4, label: "Tata Cara", shortLabel: "Panduan", icon: BookOpen, group: "docs" },
-];
+    { id: 0, label: "Data", shortLabel: "Data", icon: Database, group: "workflow" },
+    { id: 1, label: "Sinyal", shortLabel: "Sinyal", icon: Activity, group: "workflow" },
+    { id: 2, label: "Model", shortLabel: "Model", icon: Cpu, group: "workflow" },
+    { id: 3, label: "Hasil", shortLabel: "Hasil", icon: BarChart3, group: "workflow" },
+    { id: 4, label: "Tata Cara", shortLabel: "Panduan", icon: BookOpen, group: "docs" },
+  ];
 
 const SYNTH_TOOLTIP =
   "Data sintetis hanya untuk menguji pipeline. Jangan dipakai untuk klaim akurasi model atau memilih metode terbaik.";
@@ -152,13 +152,12 @@ export function Workbench() {
           setStep(s.id);
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
-        className={`group relative flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-150 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40 ${
-          on
-            ? "bg-[var(--acc-soft)] text-[var(--acc)]"
-            : unlocked
-              ? "text-[var(--mute)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]"
-              : "text-[var(--mute)]"
-        }`}
+        className={`group relative flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-150 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40 ${on
+          ? "bg-[var(--acc-soft)] text-[var(--acc)]"
+          : unlocked
+            ? "text-[var(--mute)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink)]"
+            : "text-[var(--mute)]"
+          }`}
       >
         {on && (
           <span
@@ -167,9 +166,8 @@ export function Workbench() {
           />
         )}
         <Icon
-          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
-            on ? "text-[var(--acc)]" : "group-hover:translate-x-0.5"
-          }`}
+          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${on ? "text-[var(--acc)]" : "group-hover:translate-x-0.5"
+            }`}
           aria-hidden="true"
         />
         <span className="truncate">{s.label}</span>
@@ -213,10 +211,10 @@ export function Workbench() {
                 aria-live="polite"
                 title={
                   health
-                    ? "API terhubung"
+                    ? "API"
                     : healthLoading
-                      ? "Menghubungi API..."
-                      : "API offline"
+                      ? "API..."
+                      : "API"
                 }
               >
                 <span className="relative flex h-2 w-2">
@@ -225,21 +223,20 @@ export function Workbench() {
                   )}
                   <span
                     aria-hidden="true"
-                    className={`relative inline-flex h-2 w-2 rounded-full ${
-                      health
-                        ? "bg-[var(--ok)]"
-                        : healthLoading
-                          ? "bg-amber-500"
-                          : "bg-rose-500"
-                    }`}
+                    className={`relative inline-flex h-2 w-2 rounded-full ${health
+                      ? "bg-[var(--ok)]"
+                      : healthLoading
+                        ? "bg-amber-500"
+                        : "bg-rose-500"
+                      }`}
                   />
                 </span>
                 <span className="hidden sm:inline">
                   {health
-                    ? "API terhubung"
+                    ? "API"
                     : healthLoading
                       ? "Menghubungi..."
-                      : "API offline"}
+                      : "API"}
                 </span>
               </span>
 
@@ -285,11 +282,10 @@ export function Workbench() {
                     setStep(s.id);
                     window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
-                  className={`flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40 sm:flex-row sm:gap-1.5 sm:text-[12px] ${
-                    on
-                      ? "bg-[var(--acc-soft)] text-[var(--acc)]"
-                      : "text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--ink)]"
-                  }`}
+                  className={`flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40 sm:flex-row sm:gap-1.5 sm:text-[12px] ${on
+                    ? "bg-[var(--acc-soft)] text-[var(--acc)]"
+                    : "text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--ink)]"
+                    }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">{s.shortLabel}</span>

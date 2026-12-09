@@ -2,10 +2,11 @@
 
 import {
   ChartLine,
+  Download,
+  FilePlus,
   Play,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Upload,
 } from "lucide-react";
 import type { Data, Layout } from "plotly.js-dist-min";
@@ -31,6 +32,7 @@ import {
   previewPreprocessing,
   validateUploadedDataset,
 } from "@/lib/api";
+import { exportDatasetCurvesCsv } from "@/lib/export";
 import type {
   BranchMode,
   DatasetResponse,
@@ -71,11 +73,15 @@ export function DataStepView({
   dataset,
   onDatasetLoaded,
 }: DataStepViewProps) {
-  const [sourceTab, setSourceTab] = useState<"gen" | "csv">("gen");
+  const [sourceTab, setSourceTab] = useState<"gen" | "csv">("csv");
   const [seed, setSeed] = useState(42);
   const [nElectrodes, setNElectrodes] = useState(5);
   const [nBatches, setNBatches] = useState(2);
   const [nPointsPerHalf, setNPointsPerHalf] = useState(60);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [concText, setConcText] = useState("0, 5, 10, 25, 50, 100");
+  const [replicates, setReplicates] = useState(1);
+  const [noiseMicroA, setNoiseMicroA] = useState(1.5);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -111,14 +117,25 @@ export function DataStepView({
     setLoading(true);
     setError(null);
     try {
+      const parsedConcs = concText
+        .split(",")
+        .map((s) => Number(s.trim()))
+        .filter((n) => Number.isFinite(n) && n >= 0);
+
+      if (parsedConcs.length < 2) {
+        throw new Error(
+          "Masukkan minimal 2 level konsentrasi valid (pisahkan dengan koma)."
+        );
+      }
+
       const ds = await generateSyntheticDataset({
         random_seed: seed,
         n_electrodes: nElectrodes,
         n_batches: nBatches,
-        concentrations_uM: [0.0, 5.0, 10.0, 25.0, 50.0, 100.0],
-        replicates_per_concentration: 1,
+        concentrations_uM: parsedConcs,
+        replicates_per_concentration: replicates,
         n_points_per_half: nPointsPerHalf,
-        noise_std_a: 1.5e-6,
+        noise_std_a: Math.max(0, noiseMicroA) * 1e-6,
       });
       setFileName(null);
       onDatasetLoaded(ds);
@@ -161,8 +178,8 @@ export function DataStepView({
             onChange={setSourceTab}
             fullWidth
             options={[
-              { value: "gen", label: "Sintetis", icon: Sparkles },
               { value: "csv", label: "Unggah CSV/TSV", icon: Upload },
+              { value: "gen", label: "Sintetis", icon: FilePlus },
             ]}
           />
 
@@ -207,17 +224,62 @@ export function DataStepView({
                 />
               </Field>
               <div className="sm:col-span-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced((v) => !v)}
+                  className="mb-3 cursor-pointer text-[12px] font-medium text-[var(--acc)] hover:underline"
+                >
+                  {showAdvanced
+                    ? "− Sembunyikan parameter detail"
+                    : "+ Parameter detail"}
+                </button>
+
+                {showAdvanced && (
+                  <div className="wb-fade mb-3 grid gap-3 rounded-lg border border-[var(--line)] bg-[var(--bg)] p-3 sm:grid-cols-2">
+                    <Field
+                      label="Konsentrasi (µM)"
+                      hint="Pisahkan dengan koma"
+                      className="sm:col-span-2"
+                    >
+                      <input
+                        type="text"
+                        value={concText}
+                        onChange={(e) => setConcText(e.target.value)}
+                        className="wb-input font-mono"
+                      />
+                    </Field>
+                    <Field label="Replikasi / level" hint="1–5">
+                      <input
+                        type="number"
+                        min={1}
+                        max={5}
+                        value={replicates}
+                        onChange={(e) => setReplicates(Number(e.target.value))}
+                        className="wb-input font-mono"
+                      />
+                    </Field>
+                    <Field label="Noise std (µA)" hint="≥ 0">
+                      <input
+                        type="number"
+                        min={0}
+                        max={50}
+                        step={0.5}
+                        value={noiseMicroA}
+                        onChange={(e) => setNoiseMicroA(Number(e.target.value))}
+                        className="wb-input font-mono"
+                      />
+                    </Field>
+                  </div>
+                )}
+
                 <ActionButton
                   onClick={handleGenerate}
                   loading={loading}
-                  icon={Sparkles}
+                  icon={FilePlus}
                   fullWidth
                 >
                   Buat dataset
                 </ActionButton>
-                <p className="mt-2 text-center font-mono text-[11.5px] text-[var(--mute)]">
-                  0–100 µM · 6 level · 1 replikasi
-                </p>
               </div>
             </div>
           ) : (
@@ -281,11 +343,28 @@ export function DataStepView({
               title="Ringkasan dataset"
               description={`${dataset.summary.n_rows.toLocaleString("id-ID")} baris observasi`}
               actions={
-                <Chip tone={dataset.is_synthetic ? "warn" : "ok"}>
-                  {dataset.is_synthetic
-                    ? "SYNTHETIC TEST"
-                    : dataset.summary.data_origin}
-                </Chip>
+                <div className="flex flex-wrap items-center gap-2">
+                  <ActionButton
+                    variant="ghost"
+                    className="wb-btn-sm"
+                    icon={Download}
+                    disabled={filteredCurves.length === 0}
+                    onClick={() =>
+                      exportDatasetCurvesCsv(
+                        filteredCurves,
+                        dataset.summary.data_origin,
+                        dataset.is_synthetic
+                      )
+                    }
+                  >
+                    Export CSV
+                  </ActionButton>
+                  <Chip tone={dataset.is_synthetic ? "warn" : "ok"}>
+                    {dataset.is_synthetic
+                      ? "SYNTHETIC TEST"
+                      : dataset.summary.data_origin}
+                  </Chip>
+                </div>
               }
             />
 
@@ -687,12 +766,17 @@ export function SignalStepView({
               title="Voltammogram"
               description="Seret untuk zoom, klik dua kali untuk reset."
             />
-            <PlotlyChart
-              data={cvTraces}
-              height={360}
-              theme={theme}
-              layout={cvLayout}
-            />
+            <div
+              key={`cv-${filteredCurves.map((c) => c.curve_id).join(",")}`}
+              className="wb-chart-reveal"
+            >
+              <PlotlyChart
+                data={cvTraces}
+                height={360}
+                theme={theme}
+                layout={cvLayout}
+              />
+            </div>
           </Card>
         </div>
       ) : (
@@ -764,12 +848,17 @@ export function SignalStepView({
                 title="Perbandingan baseline"
                 actions={<Chip tone="ok">{preview.curve_id}</Chip>}
               />
-              <PlotlyChart
-                data={preTraces}
-                height={360}
-                theme={theme}
-                layout={preLayout}
-              />
+              <div
+                key={`pre-${preview.curve_id}-${preview.n_points}-${preview.branch}`}
+                className="wb-chart-reveal"
+              >
+                <PlotlyChart
+                  data={preTraces}
+                  height={360}
+                  theme={theme}
+                  layout={preLayout}
+                />
+              </div>
               <p className="mt-2 font-mono text-[12px] text-[var(--mute)]">
                 Grid {preview.n_points} titik · cabang {preview.branch}
               </p>

@@ -340,10 +340,12 @@ body {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--card);
+  background: var(--bg-elevated);
   color: var(--mute);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   box-shadow: inset 0 -1px 0 var(--line);
 }
 
@@ -367,6 +369,14 @@ body {
 .wb-bar-grow {
   transform-origin: left center;
   animation: wb-scale-x 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.wb-card-reveal {
+  animation: wb-card-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.wb-chart-reveal {
+  animation: wb-sweep-x 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .wb-stagger > * {
@@ -408,6 +418,28 @@ body {
   }
 }
 
+@keyframes wb-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wb-sweep-x {
+  from {
+    opacity: 0.35;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
 @media (max-width: 640px) {
   .wb-input,
   .wb-select,
@@ -421,6 +453,8 @@ body {
   .wb-fade,
   .wb-pop-in,
   .wb-bar-grow,
+  .wb-card-reveal,
+  .wb-chart-reveal,
   .wb-stagger > * {
     animation: none;
   }

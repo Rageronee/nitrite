@@ -2,6 +2,7 @@
 
 import {
   ChartLine,
+  Download,
   Play,
   ShieldCheck,
   Sparkles,
@@ -12,6 +13,7 @@ import { useMemo, useState } from "react";
 import { PlotlyChart } from "@/components/PlotlyChart";
 import {
   ActionButton,
+  AnimatedNumber,
   Card,
   CardHeader,
   CheckToggle,
@@ -20,13 +22,17 @@ import {
   EmptyPanel,
   ErrorNote,
   Field,
-  FieldGroup,
   KpiCard,
   Note,
   SegTabs,
   TableShell,
 } from "@/components/ui";
 import { explainPermutation, explainShap, trainGroupCV } from "@/lib/api";
+import {
+  exportHistoryCsv,
+  exportResidualsCsv,
+  exportRunJson,
+} from "@/lib/export";
 import type {
   BaselineMethod,
   BranchMode,
@@ -133,164 +139,186 @@ export function ModelStepView({
   }
 
   return (
-    <div>
-      <div
-        className={`grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] ${
-          lastRun ? "lg:items-start" : "lg:items-stretch"
-        }`}
-      >
-        <Card>
-          <CardHeader title="Konfigurasi model" />
+    <div className="space-y-4">
+      <Card>
+        <CardHeader
+          title="Konfigurasi model"
+          description="Atur algoritma, strategi validasi grup, dan ekstraksi fitur."
+        />
 
-          <FieldGroup title="Algoritma & validasi">
-            <Field label="Algoritma">
-              <CustomSelect
-                value={modelName}
-                onChange={(next) => setModelName(next)}
-                options={MODEL_OPTIONS}
-              />
-            </Field>
-            <Field label="Validasi">
-              <CustomSelect
-                value={strategy}
-                onChange={(next) => setStrategy(next)}
-                options={[
-                  { value: "group_kfold", label: "GroupKFold" },
-                  {
-                    value: "leave_one_group_out",
-                    label: "Leave one group out",
-                  },
-                ]}
-              />
-            </Field>
-            <Field
-              label="Jumlah split"
-              hint={
-                strategy === "leave_one_group_out"
-                  ? "Diabaikan untuk Leave-one-group-out."
-                  : "Jumlah fold GroupKFold."
-              }
-            >
-              <input
-                type="number"
-                min={2}
-                max={15}
-                value={nSplits}
-                onChange={(e) => setNSplits(Number(e.target.value))}
-                className="wb-input font-mono"
-              />
-            </Field>
-          </FieldGroup>
-
-          <FieldGroup title="Sinyal & fitur">
-            <Field label="Baseline">
-              <CustomSelect
-                value={baselineMethod}
-                onChange={(next) => setBaselineMethod(next)}
-                options={[
-                  { value: "none", label: "none" },
-                  { value: "airpls", label: "airPLS" },
-                ]}
-                mono
-              />
-            </Field>
-            <Field
-              label="Representasi fitur"
-              hint={
-                modelName === "baseline_single_peak"
-                  ? "Baseline single peak selalu memakai satu fitur peak_current_a."
-                  : "Otomatis mengikuti default tiap algoritma."
-              }
-            >
-              <CustomSelect
-                value={
-                  modelName === "baseline_single_peak"
-                    ? "single_peak"
-                    : featureRep
-                }
-                disabled={modelName === "baseline_single_peak"}
-                onChange={(next) => setFeatureRep(next)}
-                options={[
-                  { value: "auto", label: "Otomatis" },
-                  { value: "curve", label: "curve" },
-                  { value: "peak", label: "peak" },
-                  { value: "single_peak", label: "single_peak" },
-                ]}
-                mono
-              />
-            </Field>
-            <Field label="Cabang">
-              <CustomSelect
-                value={branch}
-                onChange={(next) => setBranch(next)}
-                options={[
-                  { value: "forward", label: "forward" },
-                  { value: "both", label: "both" },
-                ]}
-                mono
-              />
-            </Field>
-            <Field label="Grid points">
-              <input
-                type="number"
-                min={20}
-                max={300}
-                value={nPoints}
-                onChange={(e) => setNPoints(Number(e.target.value))}
-                className="wb-input font-mono"
-              />
-            </Field>
-          </FieldGroup>
-
-          <FieldGroup title="Tuning">
-            <CheckToggle
-              checked={nestedCv}
-              onChange={setNestedCv}
-              label="Tuning hyperparameter bersarang"
-              description="Inner CV berbasis grup di dalam setiap fold latih. Lebih lambat."
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Field label="Algoritma">
+            <CustomSelect
+              value={modelName}
+              onChange={(next) => setModelName(next)}
+              options={MODEL_OPTIONS}
             />
-          </FieldGroup>
+          </Field>
+          <Field label="Validasi">
+            <CustomSelect
+              value={strategy}
+              onChange={(next) => setStrategy(next)}
+              options={[
+                { value: "group_kfold", label: "GroupKFold" },
+                {
+                  value: "leave_one_group_out",
+                  label: "Leave one group out",
+                },
+              ]}
+            />
+          </Field>
+          <Field
+            label="Jumlah split"
+            hint={
+              strategy === "leave_one_group_out"
+                ? "Diabaikan untuk LOGO."
+                : "Jumlah fold GroupKFold."
+            }
+          >
+            <input
+              type="number"
+              min={2}
+              max={15}
+              value={nSplits}
+              onChange={(e) => setNSplits(Number(e.target.value))}
+              className="wb-input font-mono"
+            />
+          </Field>
+        </div>
 
-          <div className="mt-5">
-            <ActionButton
-              onClick={handleTrain}
-              loading={loading}
-              icon={Play}
-              fullWidth
-            >
-              Latih model
-            </ActionButton>
-          </div>
+        <div className="mt-3 grid gap-3 border-t border-[var(--line)] pt-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Baseline">
+            <CustomSelect
+              value={baselineMethod}
+              onChange={(next) => setBaselineMethod(next)}
+              options={[
+                { value: "none", label: "none" },
+                { value: "airpls", label: "airPLS" },
+              ]}
+              mono
+            />
+          </Field>
+          <Field
+            label="Representasi fitur"
+            hint={
+              modelName === "baseline_single_peak"
+                ? "Terkunci ke single_peak."
+                : "Default tiap algoritma."
+            }
+          >
+            <CustomSelect
+              value={
+                modelName === "baseline_single_peak"
+                  ? "single_peak"
+                  : featureRep
+              }
+              disabled={modelName === "baseline_single_peak"}
+              onChange={(next) => setFeatureRep(next)}
+              options={[
+                { value: "auto", label: "Otomatis" },
+                { value: "curve", label: "curve" },
+                { value: "peak", label: "peak" },
+                { value: "single_peak", label: "single_peak" },
+              ]}
+              mono
+            />
+          </Field>
+          <Field label="Cabang">
+            <CustomSelect
+              value={branch}
+              onChange={(next) => setBranch(next)}
+              options={[
+                { value: "forward", label: "forward" },
+                { value: "both", label: "both" },
+              ]}
+              mono
+            />
+          </Field>
+          <Field label="Grid points">
+            <input
+              type="number"
+              min={20}
+              max={300}
+              value={nPoints}
+              onChange={(e) => setNPoints(Number(e.target.value))}
+              className="wb-input font-mono"
+            />
+          </Field>
+        </div>
 
-          <ErrorNote message={error} />
-        </Card>
+        <div className="mt-4 flex flex-col gap-3 border-t border-[var(--line)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <CheckToggle
+            checked={nestedCv}
+            onChange={setNestedCv}
+            label="Tuning hyperparameter bersarang"
+            description="Inner CV berbasis grup di dalam tiap fold latih."
+          />
 
-        {lastRun ? (
-          <Card>
+          <ActionButton
+            onClick={handleTrain}
+            loading={loading}
+            icon={Play}
+            className="w-full shrink-0 sm:w-auto sm:min-w-[164px]"
+          >
+            Latih model
+          </ActionButton>
+        </div>
+
+        <ErrorNote message={error} />
+      </Card>
+
+      {lastRun ? (
+        <div key={lastRun.run_id} className="wb-card-reveal">
+          <Card className="border-t-2 border-t-[var(--acc)]">
             <CardHeader
               title="Hasil pelatihan terakhir"
               description={`${MODEL_LABELS[lastRun.model_name]} · ${lastRun.n_folds} fold · ${lastRun.n_features} fitur · ${lastRun.resolved_outer_strategy}`}
-              actions={<Chip tone="ok">Selesai</Chip>}
+              actions={
+                <div className="flex flex-wrap items-center gap-2">
+                  <ActionButton
+                    variant="ghost"
+                    className="wb-btn-sm"
+                    icon={Download}
+                    onClick={() => exportResidualsCsv(lastRun)}
+                  >
+                    CSV Residual
+                  </ActionButton>
+                  <ActionButton
+                    variant="ghost"
+                    className="wb-btn-sm"
+                    icon={Download}
+                    onClick={() => exportRunJson(lastRun)}
+                  >
+                    JSON
+                  </ActionButton>
+                  <Chip tone="ok">Selesai</Chip>
+                </div>
+              }
             />
 
             <div className="wb-stagger grid grid-cols-2 gap-3 md:grid-cols-4">
               <KpiCard
                 label="RMSE"
-                value={lastRun.metrics.rmse.toFixed(2)}
+                value={<AnimatedNumber value={lastRun.metrics.rmse} decimals={2} />}
                 unit="µM"
               />
               <KpiCard
                 label="MAE"
-                value={lastRun.metrics.mae.toFixed(2)}
+                value={<AnimatedNumber value={lastRun.metrics.mae} decimals={2} />}
                 unit="µM"
               />
               <KpiCard
                 label="R²"
-                value={lastRun.metrics.r2.toFixed(3)}
+                value={<AnimatedNumber value={lastRun.metrics.r2} decimals={3} />}
               />
               <KpiCard
                 label="NRMSE"
-                value={(lastRun.metrics.nrmse * 100).toFixed(2)}
+                value={
+                  <AnimatedNumber
+                    value={lastRun.metrics.nrmse * 100}
+                    decimals={2}
+                  />
+                }
                 unit="%"
               />
             </div>
@@ -302,14 +330,14 @@ export function ModelStepView({
               </Note>
             )}
           </Card>
-        ) : (
-          <EmptyPanel
-            className="h-full"
-            title="Belum ada model dilatih"
-            description="Atur parameter di panel kiri lalu klik Latih model."
-          />
-        )}
-      </div>
+        </div>
+      ) : (
+        <EmptyPanel
+          className="min-h-[200px]"
+          title="Belum ada model dilatih"
+          description="Atur parameter di atas lalu klik Latih model."
+        />
+      )}
     </div>
   );
 }
@@ -570,24 +598,28 @@ export function ResultsStepView({
                 title="Aktual vs Prediksi"
                 description="Prediksi out-of-fold terhadap ideal y = x"
               />
-              <PlotlyChart
-                data={scatterData}
-                height={320}
-                theme={theme}
-                layout={scatterLayout}
-              />
+              <div key={`scatter-${activeRun.run_id}`} className="wb-chart-reveal">
+                <PlotlyChart
+                  data={scatterData}
+                  height={320}
+                  theme={theme}
+                  layout={scatterLayout}
+                />
+              </div>
             </Card>
             <Card>
               <CardHeader
                 title="Residual"
                 description="Selisih aktual − prediksi terhadap garis nol"
               />
-              <PlotlyChart
-                data={residualData}
-                height={320}
-                theme={theme}
-                layout={residualLayout}
-              />
+              <div key={`res-${activeRun.run_id}`} className="wb-chart-reveal">
+                <PlotlyChart
+                  data={residualData}
+                  height={320}
+                  theme={theme}
+                  layout={residualLayout}
+                />
+              </div>
             </Card>
           </div>
 
@@ -595,6 +627,26 @@ export function ResultsStepView({
             <CardHeader
               title="Residual per kurva"
               description={`${residuals.length} kurva · ${activeRun.resolved_outer_strategy}`}
+              actions={
+                <div className="flex items-center gap-2">
+                  <ActionButton
+                    variant="ghost"
+                    className="wb-btn-sm"
+                    icon={Download}
+                    onClick={() => exportResidualsCsv(activeRun)}
+                  >
+                    Export CSV
+                  </ActionButton>
+                  <ActionButton
+                    variant="ghost"
+                    className="wb-btn-sm"
+                    icon={Download}
+                    onClick={() => exportRunJson(activeRun)}
+                  >
+                    Export JSON
+                  </ActionButton>
+                </div>
+              }
             />
             <TableShell maxHeightClass="max-h-72" minWidthClass="min-w-[600px]">
               <thead>
@@ -833,6 +885,18 @@ export function ResultsStepView({
           <CardHeader
             title="Riwayat eksperimen sesi"
             description={`${runs.length} pelatihan tersimpan di memori sesi ini`}
+            actions={
+              runs.length > 0 ? (
+                <ActionButton
+                  variant="ghost"
+                  className="wb-btn-sm"
+                  icon={Download}
+                  onClick={() => exportHistoryCsv(runs)}
+                >
+                  Export CSV
+                </ActionButton>
+              ) : undefined
+            }
           />
           <TableShell maxHeightClass="max-h-80" minWidthClass="min-w-[600px]">
             <thead>
