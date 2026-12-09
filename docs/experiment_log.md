@@ -10,3 +10,4 @@
 | 2026-12-09 | PHASE 3 | Implementasi `preprocess.py` (cubic spline, `airPLS`, `CVSignalPreprocessor`) & `features.py` | Selesai | Seluruh unit test (`test_preprocess.py`, `test_features.py`, dll.) dan `ruff` lulus |
 | 2026-12-09 | PHASE 4 | Implementasi `splits.py` (`GroupKFold`/`LOGO`), `models.py` (5 model + nested CV), & `test_no_leakage.py` | Selesai | Seluruh unit test dan `ruff` lulus; bebas kebocoran data terverifikasi |
 | 2026-12-09 | PHASE 5 | Implementasi `evaluate.py` (MAE, RMSE, R2, NRMSE, bootstrap CI, residual, log JSON) & `explain.py` (SHAP + permutation control) | Selesai | Seluruh unit test dan `ruff` lulus |
+| 2026-12-09 | PHASE 6 | Implementasi purwarupa dashboard Streamlit 8 halaman (`app/main.py` & `app/components/`) | Selesai | `AppTest` empty state, plot smoke test, seluruh `pytest`, dan `ruff` lulus |
