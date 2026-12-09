@@ -8,3 +8,4 @@
 | 2026-12-08 | PHASE 1 | Inisialisasi struktur proyek, `.venv` Python 3.12 via `uv`, konfigurasi awal, dan dokumentasi | Selesai | Python 3.12.16, `uv.lock` dibuat; API `pybaselines.Baseline.airpls` terverifikasi |
 | 2026-12-08 | PHASE 2 | Implementasi `io.py` (validasi skema) & `synth.py` (generator CV sintetis `SYNTHETIC / TEST ONLY`) | Selesai | Seluruh unit test (`test_io.py`, `test_synth.py`, `test_smoke.py`) dan `ruff` lulus |
 | 2026-12-09 | PHASE 3 | Implementasi `preprocess.py` (cubic spline, `airPLS`, `CVSignalPreprocessor`) & `features.py` | Selesai | Seluruh unit test (`test_preprocess.py`, `test_features.py`, dll.) dan `ruff` lulus |
+| 2026-12-09 | PHASE 4 | Implementasi `splits.py` (`GroupKFold`/`LOGO`), `models.py` (5 model + nested CV), & `test_no_leakage.py` | Selesai | Seluruh unit test dan `ruff` lulus; bebas kebocoran data terverifikasi |
