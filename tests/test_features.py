@@ -76,3 +76,20 @@ def test_feature_extraction_validation_errors() -> None:
     bad[0, 10] = np.nan
     with pytest.raises(ValueError, match="finite"):
         extract_curve_features(bad, grid)
+
+
+def test_extract_features_with_scan_rates() -> None:
+    grid = np.linspace(0.0, 1.0, 30)
+    matrix = np.vstack([grid * 1e-5, grid * 2e-5])
+    scan_rates = np.array([0.02, 0.10])
+
+    peak_df = extract_peak_features(matrix, grid, scan_rates_v_s=scan_rates)
+    assert "scan_rate_v_s" in peak_df.columns
+    assert peak_df.shape == (2, len(PEAK_FEATURE_COLUMNS) + 1)
+
+    curve_df = extract_curve_features(matrix, grid, scan_rates_v_s=scan_rates)
+    assert curve_df.columns[-1] == "scan_rate_v_s"
+    assert curve_df.shape == (2, 31)
+
+    with pytest.raises(ValueError, match="length 2"):
+        extract_peak_features(matrix, grid, scan_rates_v_s=[0.05])

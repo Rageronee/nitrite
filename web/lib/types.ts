@@ -54,6 +54,7 @@ export interface SyntheticDataRequest {
   replicates_per_concentration: number;
   n_points_per_half: number;
   noise_std_a: number;
+  preset?: "standard" | "plausible_cv";
 }
 
 export interface PreprocessPreviewRequest {

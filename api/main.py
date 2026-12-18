@@ -49,7 +49,11 @@ from nitrit.io import (
 )
 from nitrit.models import get_model_spec, run_group_cv_experiment
 from nitrit.preprocess import CVSignalPreprocessor
-from nitrit.synth import SyntheticCVConfig, generate_synthetic_cv_dataset
+from nitrit.synth import (
+    SyntheticCVConfig,
+    electrochemically_plausible_config,
+    generate_synthetic_cv_dataset,
+)
 
 SUPPORTED_MODELS: list[ModelNameLiteral] = [
     "baseline_single_peak",
@@ -204,15 +208,26 @@ def health_check() -> HealthResponse:
 def create_synthetic_dataset(req: SyntheticDataRequest) -> DatasetResponse:
     """Generate a labeled ``SYNTHETIC / TEST ONLY`` CV dataset in memory."""
     try:
-        cfg = SyntheticCVConfig(
-            random_seed=req.random_seed,
-            n_electrodes=req.n_electrodes,
-            n_batches=req.n_batches,
-            concentrations_uM=tuple(req.concentrations_uM),
-            replicates_per_concentration=req.replicates_per_concentration,
-            n_points_per_half=req.n_points_per_half,
-            noise_std_a=req.noise_std_a,
-        )
+        if req.preset == "plausible_cv":
+            cfg = electrochemically_plausible_config(
+                random_seed=req.random_seed,
+                n_electrodes=req.n_electrodes,
+                n_batches=req.n_batches,
+                concentrations_uM=tuple(req.concentrations_uM),
+                replicates_per_concentration=req.replicates_per_concentration,
+                n_points_per_half=req.n_points_per_half,
+                noise_std_a=req.noise_std_a,
+            )
+        else:
+            cfg = SyntheticCVConfig(
+                random_seed=req.random_seed,
+                n_electrodes=req.n_electrodes,
+                n_batches=req.n_batches,
+                concentrations_uM=tuple(req.concentrations_uM),
+                replicates_per_concentration=req.replicates_per_concentration,
+                n_points_per_half=req.n_points_per_half,
+                noise_std_a=req.noise_std_a,
+            )
         df = generate_synthetic_cv_dataset(cfg)
         return _build_dataset_response(df)
     except (DataValidationError, ValueError) as exc:

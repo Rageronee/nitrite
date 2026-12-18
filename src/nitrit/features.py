@@ -49,11 +49,27 @@ def _validate_curve_matrix(
     return currents, potentials
 
 
+def _validate_scan_rates(
+    scan_rates_v_s: np.ndarray | list[float] | pd.Series,
+    expected_len: int,
+) -> np.ndarray:
+    """Validate per-curve scan-rate array aligned with curve matrix rows."""
+    sr = np.asarray(scan_rates_v_s, dtype=float)
+    if sr.ndim != 1 or sr.shape[0] != expected_len:
+        raise ValueError(
+            f"scan_rates_v_s must be 1D of length {expected_len}; got shape {sr.shape}."
+        )
+    if not np.isfinite(sr).all() or (sr <= 0.0).any():
+        raise ValueError("scan_rates_v_s must contain finite positive values (> 0).")
+    return sr
+
+
 def extract_peak_features(
     currents_a: np.ndarray,
     potential_grid_v: np.ndarray,
     *,
     peak_window_v: tuple[float, float] | None = None,
+    scan_rates_v_s: np.ndarray | list[float] | pd.Series | None = None,
 ) -> pd.DataFrame:
     """Extract interpretable peak and summary features from preprocessed CV curves.
 
@@ -92,7 +108,7 @@ def extract_peak_features(
     mean_current_a = np.mean(win_currents, axis=1)
     std_current_a = np.std(win_currents, axis=1)
 
-    return pd.DataFrame(
+    out = pd.DataFrame(
         {
             "peak_current_a": peak_current_a,
             "peak_potential_v": peak_potential_v,
@@ -102,6 +118,9 @@ def extract_peak_features(
         },
         columns=list(PEAK_FEATURE_COLUMNS),
     )
+    if scan_rates_v_s is not None:
+        out["scan_rate_v_s"] = _validate_scan_rates(scan_rates_v_s, currents.shape[0])
+    return out
 
 
 def build_curve_feature_names(potential_grid_v: np.ndarray) -> list[str]:
@@ -113,11 +132,16 @@ def build_curve_feature_names(potential_grid_v: np.ndarray) -> list[str]:
 def extract_curve_features(
     currents_a: np.ndarray,
     potential_grid_v: np.ndarray,
+    *,
+    scan_rates_v_s: np.ndarray | list[float] | pd.Series | None = None,
 ) -> pd.DataFrame:
     """Wrap a preprocessed curve matrix into a labeled feature DataFrame."""
     currents, potentials = _validate_curve_matrix(currents_a, potential_grid_v)
     columns = build_curve_feature_names(potentials)
-    return pd.DataFrame(currents, columns=columns)
+    out = pd.DataFrame(currents, columns=columns)
+    if scan_rates_v_s is not None:
+        out["scan_rate_v_s"] = _validate_scan_rates(scan_rates_v_s, currents.shape[0])
+    return out
 
 
 class PeakFeatureTransformer(BaseEstimator, TransformerMixin):

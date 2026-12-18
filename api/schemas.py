@@ -15,6 +15,7 @@ FeatureRepLiteral = Literal["single_peak", "peak", "curve"]
 BranchLiteral = Literal["forward", "both"]
 BaselineLiteral = Literal["none", "airpls"]
 ValidationStrategyLiteral = Literal["group_kfold", "leave_one_group_out"]
+SyntheticPresetLiteral = Literal["standard", "plausible_cv"]
 
 
 class HealthResponse(BaseModel):
@@ -74,6 +75,7 @@ class SyntheticDataRequest(BaseModel):
     replicates_per_concentration: int = Field(default=1, ge=1, le=5)
     n_points_per_half: int = Field(default=80, ge=10, le=500)
     noise_std_a: float = Field(default=1.5e-6, ge=0.0)
+    preset: SyntheticPresetLiteral = "standard"
 
 
 class PreprocessPreviewRequest(BaseModel):

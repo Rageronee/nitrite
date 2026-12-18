@@ -1,7 +1,9 @@
 # Konfigurasi Validasi Berkelompok (PROVISIONAL — menunggu definisi kelompok resmi BRIN)
+# Untuk dataset 1 GCE x 6 modifikasi independen, gunakan strategy: leave_one_group_out
+# dan group_column: modification_id (jangan menggabungkan modification_id dan batch_id).
 strategy: group_kfold
 
-# Kolom identitas kelompok fisik (elektroda atau batch) untuk mencegah data leakage
+# Kolom identitas kelompok fisik ('electrode_id', 'modification_id', atau 'batch_id')
 group_column: electrode_id
 
 n_splits: 5
@@ -13,5 +15,6 @@ fallback_strategy: leave_one_group_out
 
 nested_cv:
   enabled: true
+  # Gunakan group_kfold (3 splits) sebagai kandidat awal tuning hiperparameter pada grup kecil
   inner_strategy: group_kfold
   inner_n_splits: 3

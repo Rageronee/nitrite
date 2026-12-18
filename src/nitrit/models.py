@@ -29,8 +29,6 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVR
 
 from nitrit.features import (
-    PEAK_FEATURE_COLUMNS,
-    build_curve_feature_names,
     extract_curve_features,
     extract_peak_features,
 )
@@ -189,11 +187,41 @@ def fit_with_group_tuning(
     return search.best_estimator_, dict(search.best_params_)
 
 
+def filter_by_scan_rate(
+    df: pd.DataFrame,
+    scan_rate_v_s: float,
+    *,
+    atol: float = 1e-9,
+) -> pd.DataFrame:
+    """Filter a validated CV DataFrame to a single scan rate (V/s)."""
+    if scan_rate_v_s <= 0.0 or not np.isfinite(scan_rate_v_s):
+        raise ValueError("scan_rate_v_s must be a finite positive number (> 0).")
+    if "scan_rate_v_s" not in df.columns:
+        raise ValueError(
+            "Cannot filter by scan_rate_v_s because column 'scan_rate_v_s' is missing."
+        )
+    mask = np.isclose(
+        df["scan_rate_v_s"].to_numpy(dtype=float),
+        float(scan_rate_v_s),
+        atol=atol,
+        rtol=0.0,
+    )
+    filtered = df.loc[mask].copy()
+    if filtered.empty:
+        available = sorted(float(v) for v in df["scan_rate_v_s"].unique())
+        raise ValueError(
+            f"No curves found for scan_rate_v_s={scan_rate_v_s}. "
+            f"Available scan rates: {available}."
+        )
+    return filtered
+
+
 def _extract_feature_matrix(
     currents_a: np.ndarray,
     potential_grid_v: np.ndarray,
     representation: FeatureRepresentation,
     peak_window_v: tuple[float, float] | None,
+    scan_rates_v_s: np.ndarray | None = None,
 ) -> tuple[np.ndarray, list[str]]:
     """Convert preprocessed curve matrix into the requested ML feature matrix."""
     if representation == "single_peak":
@@ -203,12 +231,19 @@ def _extract_feature_matrix(
         return peak_df[["peak_current_a"]].to_numpy(dtype=float), ["peak_current_a"]
     if representation == "peak":
         peak_df = extract_peak_features(
-            currents_a, potential_grid_v, peak_window_v=peak_window_v
+            currents_a,
+            potential_grid_v,
+            peak_window_v=peak_window_v,
+            scan_rates_v_s=scan_rates_v_s,
         )
-        return peak_df.to_numpy(dtype=float), list(PEAK_FEATURE_COLUMNS)
+        return peak_df.to_numpy(dtype=float), list(peak_df.columns)
     if representation == "curve":
-        curve_df = extract_curve_features(currents_a, potential_grid_v)
-        return curve_df.to_numpy(dtype=float), build_curve_feature_names(potential_grid_v)
+        curve_df = extract_curve_features(
+            currents_a,
+            potential_grid_v,
+            scan_rates_v_s=scan_rates_v_s,
+        )
+        return curve_df.to_numpy(dtype=float), list(curve_df.columns)
     raise ValueError(f"Unsupported feature_representation '{representation}'.")
 
 
@@ -231,11 +266,15 @@ def run_group_cv_experiment(
     baseline_method: BaselineMethod = "none",
     airpls_lam: float = 1_000_000.0,
     peak_window_v: tuple[float, float] | None = None,
+    scan_rate_filter_v_s: float | None = None,
+    include_scan_rate_feature: bool = False,
     random_state: int = 42,
     param_grid_override: dict[str, list[Any]] | None = None,
 ) -> ModelCVResult:
     """Run leakage-free outer group CV (and optional inner tuning) on a CV dataset."""
     validated = validate_cv_dataframe(df)
+    if scan_rate_filter_v_s is not None:
+        validated = filter_by_scan_rate(validated, scan_rate_filter_v_s)
     if group_column not in validated.columns:
         raise ValueError(f"group_column '{group_column}' not found in dataset.")
 
@@ -249,6 +288,15 @@ def run_group_cv_experiment(
         raise ValueError(
             "baseline_single_peak requires feature_representation='single_peak'."
         )
+    if include_scan_rate_feature:
+        if model_name == "baseline_single_peak":
+            raise ValueError(
+                "baseline_single_peak cannot include scan_rate_v_s (single-feature baseline)."
+            )
+        if "scan_rate_v_s" not in validated.columns:
+            raise ValueError(
+                "include_scan_rate_feature=True requires column 'scan_rate_v_s' in dataset."
+            )
 
     curve_meta = (
         validated.groupby("curve_id", sort=False)
@@ -292,17 +340,30 @@ def run_group_cv_experiment(
         train_bundle = prep.transform_to_bundle(train_df)
         test_bundle = prep.transform_to_bundle(test_df)
 
+        train_sr = (
+            train_bundle.metadata["scan_rate_v_s"].to_numpy(dtype=float)
+            if include_scan_rate_feature
+            else None
+        )
+        test_sr = (
+            test_bundle.metadata["scan_rate_v_s"].to_numpy(dtype=float)
+            if include_scan_rate_feature
+            else None
+        )
+
         X_train, feat_names = _extract_feature_matrix(
             train_bundle.currents_a,
             train_bundle.potential_grid_v,
             resolved_rep,
             peak_window_v,
+            scan_rates_v_s=train_sr,
         )
         X_test, _ = _extract_feature_matrix(
             test_bundle.currents_a,
             test_bundle.potential_grid_v,
             resolved_rep,
             peak_window_v,
+            scan_rates_v_s=test_sr,
         )
         feature_names = feat_names
 

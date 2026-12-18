@@ -3,8 +3,18 @@
 import numpy as np
 import pytest
 
-from nitrit.io import REQUIRED_COLUMNS, SYNTHETIC_ORIGIN_LABEL, validate_cv_dataframe
-from nitrit.synth import SyntheticCVConfig, generate_synthetic_cv_dataset
+from nitrit.io import (
+    EXTENDED_METADATA_COLUMNS,
+    REQUIRED_COLUMNS,
+    SYNTHETIC_ORIGIN_LABEL,
+    validate_cv_dataframe,
+)
+from nitrit.synth import (
+    SyntheticCVConfig,
+    brin_like_stress_test_config,
+    electrochemically_plausible_config,
+    generate_synthetic_cv_dataset,
+)
 
 
 def test_synthetic_generator_structure_and_origin_label() -> None:
@@ -71,3 +81,37 @@ def test_synthetic_config_validation() -> None:
 
     with pytest.raises(ValueError, match="negative"):
         generate_synthetic_cv_dataset(SyntheticCVConfig(concentrations_uM=(-5.0, 10.0)))
+
+
+def test_brin_like_stress_test_preset_multi_scan_and_modifications() -> None:
+    cfg = brin_like_stress_test_config(random_seed=77)
+    df = generate_synthetic_cv_dataset(cfg)
+
+    for col in REQUIRED_COLUMNS + EXTENDED_METADATA_COLUMNS:
+        assert col in df.columns
+
+    assert df["electrode_id"].nunique() == 1
+    assert df["modification_id"].nunique() == 6
+    assert set(df["scan_rate_v_s"].unique()) == {0.02, 0.05, 0.10}
+    assert set(df["data_origin"].unique()) == {SYNTHETIC_ORIGIN_LABEL}
+    assert df.loc[df["concentration_uM"] == 0.0, "is_blank"].all()
+    assert not df.loc[df["concentration_uM"] > 0.0, "is_blank"].any()
+
+    validated = validate_cv_dataframe(df, require_extended_columns=True)
+    assert validated["curve_id"].nunique() == 1 * 6 * 3 * 5 * 3
+
+
+def test_electrochemically_plausible_config_and_validation() -> None:
+    cfg = electrochemically_plausible_config(
+        random_seed=5,
+        n_electrodes=2,
+        n_batches=1,
+        concentrations_uM=(0.0, 50.0),
+    )
+    df = generate_synthetic_cv_dataset(cfg)
+    assert set(df["data_origin"].unique()) == {SYNTHETIC_ORIGIN_LABEL}
+    assert df["curve_id"].nunique() == 4
+    assert np.isfinite(df["current_a"]).all()
+
+    with pytest.raises(ValueError, match="noise_correlation"):
+        generate_synthetic_cv_dataset(SyntheticCVConfig(noise_correlation=1.0))

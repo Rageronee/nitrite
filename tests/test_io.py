@@ -111,3 +111,37 @@ def test_reject_too_short_curve() -> None:
     short_df = _make_valid_df(n_points=5)
     with pytest.raises(DataValidationError, match="minimum required is 10"):
         validate_cv_dataframe(short_df, min_points_per_curve=10)
+
+
+def test_extended_metadata_validation_and_summary() -> None:
+    df = _make_valid_df()
+    with pytest.raises(DataValidationError, match="Missing required column"):
+        validate_cv_dataframe(df, require_extended_columns=True)
+
+    df["scan_rate_v_s"] = 0.05
+    df["modification_id"] = "MOD_01"
+    df["replicate_id"] = "R1"
+    df["is_blank"] = False
+    df["cycle_number"] = 1
+
+    validated = validate_cv_dataframe(df, require_extended_columns=True)
+    assert len(validated) == 20
+
+    summary = summarize_cv_dataframe(validated)
+    assert summary.n_modifications == 1
+    assert summary.scan_rates_v_s == (0.05,)
+
+    bad_sr = df.copy()
+    bad_sr["scan_rate_v_s"] = 0.0
+    with pytest.raises(DataValidationError, match="strictly positive"):
+        validate_cv_dataframe(bad_sr)
+
+    bad_cyc = df.copy()
+    bad_cyc["cycle_number"] = 0
+    with pytest.raises(DataValidationError, match="integers >= 1"):
+        validate_cv_dataframe(bad_cyc)
+
+    bad_mod = df.copy()
+    bad_mod.loc[0, "modification_id"] = "MOD_02"
+    with pytest.raises(DataValidationError, match="inconsistent 'modification_id'"):
+        validate_cv_dataframe(bad_mod)

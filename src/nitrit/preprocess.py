@@ -238,15 +238,23 @@ class CVSignalPreprocessor(BaseEstimator, TransformerMixin):
         for curve_id, group in validated.groupby("curve_id", sort=False):
             curve_ids.append(str(curve_id))
             first = group.iloc[0]
-            meta_records.append(
-                {
-                    "curve_id": str(curve_id),
-                    "concentration_uM": float(first["concentration_uM"]),
-                    "electrode_id": str(first["electrode_id"]),
-                    "batch_id": str(first["batch_id"]),
-                    "data_origin": str(first["data_origin"]),
-                }
-            )
+            record: dict[str, object] = {
+                "curve_id": str(curve_id),
+                "concentration_uM": float(first["concentration_uM"]),
+                "electrode_id": str(first["electrode_id"]),
+                "batch_id": str(first["batch_id"]),
+                "data_origin": str(first["data_origin"]),
+            }
+            for opt_str in ("modification_id", "replicate_id"):
+                if opt_str in validated.columns:
+                    record[opt_str] = str(first[opt_str])
+            if "scan_rate_v_s" in validated.columns:
+                record["scan_rate_v_s"] = float(first["scan_rate_v_s"])
+            if "is_blank" in validated.columns:
+                record["is_blank"] = bool(first["is_blank"])
+            if "cycle_number" in validated.columns:
+                record["cycle_number"] = int(first["cycle_number"])
+            meta_records.append(record)
 
             if self.branch == "forward":
                 v_arr, i_arr = _extract_branch_arrays(group, "forward")  # type: ignore[misc]

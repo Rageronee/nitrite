@@ -53,6 +53,25 @@ def test_synthetic_endpoint_labels_provenance() -> None:
     assert len(body["curves"]) == 9
 
 
+def test_synthetic_endpoint_plausible_cv_preset() -> None:
+    res = client.post(
+        "/data/synthetic",
+        json={
+            "random_seed": 7,
+            "n_electrodes": 2,
+            "n_batches": 1,
+            "concentrations_uM": [0.0, 50.0],
+            "n_points_per_half": 25,
+            "noise_std_a": 5e-7,
+            "preset": "plausible_cv",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["is_synthetic"] is True
+    assert body["summary"]["n_curves"] == 4
+
+
 def test_validate_csv_upload_in_memory() -> None:
     df = generate_synthetic_cv_dataset(
         SyntheticCVConfig(

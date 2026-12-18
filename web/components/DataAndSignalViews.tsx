@@ -82,6 +82,7 @@ export function DataStepView({
   const [concText, setConcText] = useState("0, 5, 10, 25, 50, 100");
   const [replicates, setReplicates] = useState(1);
   const [noiseMicroA, setNoiseMicroA] = useState(1.5);
+  const [preset, setPreset] = useState<"standard" | "plausible_cv">("standard");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -136,6 +137,7 @@ export function DataStepView({
         replicates_per_concentration: replicates,
         n_points_per_half: nPointsPerHalf,
         noise_std_a: Math.max(0, noiseMicroA) * 1e-6,
+        preset,
       });
       setFileName(null);
       onDatasetLoaded(ds);
@@ -185,6 +187,23 @@ export function DataStepView({
 
           {sourceTab === "gen" ? (
             <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Bentuk kurva" className="sm:col-span-2">
+                <CustomSelect
+                  value={preset}
+                  onChange={(val) => {
+                    const next = val as "standard" | "plausible_cv";
+                    setPreset(next);
+                    setNoiseMicroA(next === "plausible_cv" ? 0.5 : 1.5);
+                  }}
+                  options={[
+                    { value: "standard", label: "Standar (Gaussian)" },
+                    {
+                      value: "plausible_cv",
+                      label: "CV Realistis (Asimetris & RC)",
+                    },
+                  ]}
+                />
+              </Field>
               <Field label="Seed" hint="Bilangan bulat">
                 <input
                   type="number"

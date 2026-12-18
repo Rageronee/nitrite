@@ -30,6 +30,14 @@ REQUIRED_COLUMNS: Final[tuple[str, ...]] = (
     "data_origin",
 )
 
+EXTENDED_METADATA_COLUMNS: Final[tuple[str, ...]] = (
+    "scan_rate_v_s",
+    "modification_id",
+    "replicate_id",
+    "is_blank",
+    "cycle_number",
+)
+
 NUMERIC_COLUMNS: Final[tuple[str, ...]] = (
     "potential_v",
     "current_a",
@@ -52,6 +60,8 @@ class CVDatasetSummary:
     data_origin: str
     concentration_min_uM: float
     concentration_max_uM: float
+    n_modifications: int = 0
+    scan_rates_v_s: tuple[float, ...] = ()
 
 
 def validate_cv_dataframe(
@@ -59,6 +69,7 @@ def validate_cv_dataframe(
     *,
     min_points_per_curve: int = 10,
     allow_mixed_origins: bool = False,
+    require_extended_columns: bool = False,
 ) -> pd.DataFrame:
     """Validate an internal-format CV DataFrame and return a normalized copy.
 
@@ -77,11 +88,16 @@ def validate_cv_dataframe(
     if df.empty:
         raise DataValidationError("Dataset is empty; at least one CV curve is required.")
 
-    missing_cols = [col for col in REQUIRED_COLUMNS if col not in df.columns]
+    expected_cols = (
+        REQUIRED_COLUMNS + EXTENDED_METADATA_COLUMNS
+        if require_extended_columns
+        else REQUIRED_COLUMNS
+    )
+    missing_cols = [col for col in expected_cols if col not in df.columns]
     if missing_cols:
         raise DataValidationError(
             f"Missing required column(s): {missing_cols}. "
-            f"Expected columns: {list(REQUIRED_COLUMNS)}."
+            f"Expected columns: {list(expected_cols)}."
         )
 
     validated = df.copy()
@@ -130,8 +146,64 @@ def validate_cv_dataframe(
             f"minimum required is {min_points_per_curve}."
         )
 
-    # Each curve_id must map to a single concentration, electrode, and batch.
-    for meta_col in ("concentration_uM", "electrode_id", "batch_id"):
+    # Validate optional/extended metadata columns whenever present.
+    for opt_str_col in ("modification_id", "replicate_id"):
+        if opt_str_col in validated.columns:
+            if validated[opt_str_col].isna().any():
+                raise DataValidationError(
+                    f"Column '{opt_str_col}' contains missing (NaN/None) values."
+                )
+            validated[opt_str_col] = validated[opt_str_col].astype(str).str.strip()
+            if (validated[opt_str_col] == "").any():
+                raise DataValidationError(
+                    f"Column '{opt_str_col}' contains empty string values."
+                )
+
+    if "scan_rate_v_s" in validated.columns:
+        sr = pd.to_numeric(validated["scan_rate_v_s"], errors="coerce")
+        if sr.isna().any() or not np.isfinite(sr.to_numpy(dtype=float)).all():
+            raise DataValidationError(
+                "Column 'scan_rate_v_s' contains non-numeric, missing, or non-finite values."
+            )
+        if (sr <= 0.0).any():
+            raise DataValidationError(
+                "Column 'scan_rate_v_s' must be strictly positive (> 0)."
+            )
+        validated["scan_rate_v_s"] = sr.astype(float)
+
+    if "cycle_number" in validated.columns:
+        cyc = pd.to_numeric(validated["cycle_number"], errors="coerce")
+        if cyc.isna().any() or not np.isfinite(cyc.to_numpy(dtype=float)).all():
+            raise DataValidationError(
+                "Column 'cycle_number' contains non-numeric, missing, or non-finite values."
+            )
+        cyc_arr = cyc.to_numpy(dtype=float)
+        if not np.all(np.floor(cyc_arr) == cyc_arr) or (cyc_arr < 1).any():
+            raise DataValidationError(
+                "Column 'cycle_number' must contain integers >= 1."
+            )
+        validated["cycle_number"] = cyc.astype(int)
+
+    if "is_blank" in validated.columns:
+        if validated["is_blank"].isna().any():
+            raise DataValidationError("Column 'is_blank' contains missing (NaN/None) values.")
+        if validated["is_blank"].dtype != bool:
+            mapped = validated["is_blank"].map(
+                {True: True, False: False, "true": True, "false": False, "True": True, "False": False}
+            )
+            if mapped.isna().any():
+                raise DataValidationError(
+                    "Column 'is_blank' must contain boolean values."
+                )
+            validated["is_blank"] = mapped.astype(bool)
+
+    # Each curve_id must map to a single value for all curve-level metadata columns.
+    meta_cols_to_check = ["concentration_uM", "electrode_id", "batch_id"]
+    for opt_meta in EXTENDED_METADATA_COLUMNS:
+        if opt_meta in validated.columns:
+            meta_cols_to_check.append(opt_meta)
+
+    for meta_col in meta_cols_to_check:
         nunique_per_curve = validated.groupby("curve_id")[meta_col].nunique()
         inconsistent = nunique_per_curve[nunique_per_curve > 1]
         if not inconsistent.empty:
@@ -145,6 +217,16 @@ def validate_cv_dataframe(
 def summarize_cv_dataframe(df: pd.DataFrame) -> CVDatasetSummary:
     """Compute a summary from a validated CV DataFrame."""
     validated = validate_cv_dataframe(df)
+    n_modifications = (
+        int(validated["modification_id"].nunique())
+        if "modification_id" in validated.columns
+        else 0
+    )
+    scan_rates_v_s = (
+        tuple(sorted(float(v) for v in validated["scan_rate_v_s"].unique()))
+        if "scan_rate_v_s" in validated.columns
+        else ()
+    )
     return CVDatasetSummary(
         n_rows=len(validated),
         n_curves=int(validated["curve_id"].nunique()),
@@ -153,6 +235,8 @@ def summarize_cv_dataframe(df: pd.DataFrame) -> CVDatasetSummary:
         data_origin=str(validated["data_origin"].iloc[0]),
         concentration_min_uM=float(validated["concentration_uM"].min()),
         concentration_max_uM=float(validated["concentration_uM"].max()),
+        n_modifications=n_modifications,
+        scan_rates_v_s=scan_rates_v_s,
     )
 
 

@@ -8,6 +8,13 @@ target_unit: uM
 data_status: synthetic_only_testing
 allow_synthetic_for_research_claims: false
 
+# Strategi scan rate (JANGAN hardcode nilai tertentu sebelum data BRIN diperiksa)
+scan_rate:
+  # null = gunakan semua scan rate yang tersedia; isi angka (V/s) untuk benchmark Fixed Scan Rate
+  filter_v_s: null
+  # false = eksperimen utama (konsentrasi murni); true = eksperimen komparatif multi-scan-rate
+  include_as_feature: false
+
 paths:
   raw_dir: data/raw
   interim_dir: data/interim

@@ -42,10 +42,69 @@ class SyntheticCVConfig:
     noise_std_a: float = 1.5e-6
     electrode_sensitivity_std: float = 0.12
     batch_sensitivity_std: float = 0.08
+    modification_sensitivity_std: float = 0.10
+    n_modifications_per_electrode: int = 1
     peak_shift_std_v: float = 0.025
+    peak_asymmetry: float = 0.0
+    capacitive_tau_v: float = 0.0
     drift_variation_std_a: float = 2.0e-6
+    baseline_curvature_a_per_v2: float = 0.0
+    background_exp_amp_a: float = 0.0
+    background_exp_rate_per_v: float = 8.0
+    noise_correlation: float = 0.0
     scan_rate_v_s: float = 0.05
+    scan_rates_v_s: tuple[float, ...] = ()
+    reference_scan_rate_v_s: float = 0.05
+    # Simulation-only phenomenological scaling exponent (not a mechanistic assumption).
+    faradaic_scan_exponent: float = 0.5
     extra_metadata: dict[str, str] = field(default_factory=dict)
+
+
+def electrochemically_plausible_config(
+    *,
+    random_seed: int = 42,
+    n_electrodes: int = 5,
+    n_batches: int = 2,
+    concentrations_uM: tuple[float, ...] = (0.0, 5.0, 10.0, 25.0, 50.0, 100.0),
+    replicates_per_concentration: int = 1,
+    n_points_per_half: int = 80,
+    noise_std_a: float = 5.0e-7,
+) -> SyntheticCVConfig:
+    """Return a SYNTHETIC / TEST ONLY config with smooth RC loop and asymmetric peak."""
+    return SyntheticCVConfig(
+        random_seed=random_seed,
+        n_electrodes=n_electrodes,
+        n_batches=n_batches,
+        concentrations_uM=concentrations_uM,
+        replicates_per_concentration=replicates_per_concentration,
+        n_points_per_half=n_points_per_half,
+        noise_std_a=noise_std_a,
+        peak_asymmetry=0.55,
+        capacitive_tau_v=0.06,
+        baseline_curvature_a_per_v2=3.0e-6,
+        background_exp_amp_a=1.2e-5,
+        background_exp_rate_per_v=8.0,
+        noise_correlation=0.65,
+    )
+
+
+def brin_like_stress_test_config(random_seed: int = 42) -> SyntheticCVConfig:
+    """Return a SYNTHETIC / TEST ONLY stress-test preset mimicking 1 GCE x 6 modifications.
+
+    Includes multi-scan-rate curves, blank (0 uM) measurements, asymmetric peaks,
+    and non-linear baseline curvature for pipeline stress-testing only.
+    """
+    return SyntheticCVConfig(
+        random_seed=random_seed,
+        n_electrodes=1,
+        n_batches=1,
+        n_modifications_per_electrode=6,
+        concentrations_uM=(0.0, 10.0, 25.0, 50.0, 100.0),
+        replicates_per_concentration=3,
+        scan_rates_v_s=(0.02, 0.05, 0.10),
+        peak_asymmetry=0.6,
+        baseline_curvature_a_per_v2=4.0e-6,
+    )
 
 
 def _validate_synth_config(config: SyntheticCVConfig) -> None:
@@ -54,6 +113,8 @@ def _validate_synth_config(config: SyntheticCVConfig) -> None:
         raise ValueError("n_electrodes must be >= 1.")
     if config.n_batches < 1:
         raise ValueError("n_batches must be >= 1.")
+    if config.n_modifications_per_electrode < 1:
+        raise ValueError("n_modifications_per_electrode must be >= 1.")
     if config.replicates_per_concentration < 1:
         raise ValueError("replicates_per_concentration must be >= 1.")
     if config.n_points_per_half < 10:
@@ -62,6 +123,18 @@ def _validate_synth_config(config: SyntheticCVConfig) -> None:
         raise ValueError("v_max must be strictly greater than v_min.")
     if config.peak_width_v <= 0.0:
         raise ValueError("peak_width_v must be > 0.")
+    if config.peak_asymmetry < 0.0:
+        raise ValueError("peak_asymmetry must be >= 0.")
+    if config.capacitive_tau_v < 0.0:
+        raise ValueError("capacitive_tau_v must be >= 0.")
+    if config.background_exp_amp_a < 0.0:
+        raise ValueError("background_exp_amp_a must be >= 0.")
+    if not (0.0 <= config.noise_correlation < 1.0):
+        raise ValueError("noise_correlation must be in [0.0, 1.0).")
+    if config.scan_rate_v_s <= 0.0 or config.reference_scan_rate_v_s <= 0.0:
+        raise ValueError("scan_rate_v_s and reference_scan_rate_v_s must be > 0.")
+    if any(sr <= 0.0 for sr in config.scan_rates_v_s):
+        raise ValueError("All entries in scan_rates_v_s must be > 0.")
     if not config.concentrations_uM:
         raise ValueError("concentrations_uM must not be empty.")
     if any(c < 0.0 for c in config.concentrations_uM):
@@ -76,21 +149,40 @@ def _simulate_single_cv_curve(
     concentration_uM: float,
     electrode_factor: float,
     batch_factor: float,
+    *,
+    modification_factor: float = 1.0,
+    scan_rate_v_s: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Generate potential (V) and current (A) arrays for one cyclic voltammetry scan."""
     v_fwd = np.linspace(config.v_min, config.v_max, config.n_points_per_half)
     v_rev = np.linspace(config.v_max, config.v_min, config.n_points_per_half)
     potential_v = np.concatenate([v_fwd, v_rev])
 
-    # Capacitive envelope: positive on anodic (forward) sweep, negative on cathodic (reverse).
-    cap_fwd = np.full_like(v_fwd, config.capacitive_current_a)
-    cap_rev = np.full_like(v_rev, -config.capacitive_current_a)
+    sr = config.scan_rate_v_s if scan_rate_v_s is None else float(scan_rate_v_s)
+    sr_ratio = sr / config.reference_scan_rate_v_s
+    cap_scale = sr_ratio
+    faradaic_scale = sr_ratio**config.faradaic_scan_exponent
+
+    # Capacitive envelope: smooth RC charging transition if capacitive_tau_v > 0, else step.
+    cap_amp = config.capacitive_current_a * cap_scale
+    if config.capacitive_tau_v > 0.0:
+        cap_fwd = cap_amp * (1.0 - 2.0 * np.exp(-(v_fwd - config.v_min) / config.capacitive_tau_v))
+        cap_rev = -cap_amp * (1.0 - 2.0 * np.exp(-(config.v_max - v_rev) / config.capacitive_tau_v))
+    else:
+        cap_fwd = np.full_like(v_fwd, cap_amp)
+        cap_rev = np.full_like(v_rev, -cap_amp)
     capacitive = np.concatenate([cap_fwd, cap_rev])
 
-    # Baseline drift with per-curve random offset and slope perturbation.
+    # Baseline drift with per-curve random offset, slope perturbation, optional curvature,
+    # and optional exponential electrolyte oxidation tail near v_max.
     offset = config.baseline_offset_a + rng.normal(0.0, config.drift_variation_std_a)
     slope = config.baseline_slope_a_per_v + rng.normal(0.0, config.drift_variation_std_a)
-    baseline = offset + slope * (potential_v - config.v_min)
+    dv = potential_v - config.v_min
+    baseline = offset + slope * dv + config.baseline_curvature_a_per_v2 * (dv**2)
+    if config.background_exp_amp_a > 0.0:
+        baseline = baseline + config.background_exp_amp_a * np.exp(
+            config.background_exp_rate_per_v * (potential_v - config.v_max)
+        )
 
     # Irreversible-like nitrite anodic oxidation peak on the forward sweep.
     peak_center = config.peak_potential_v + rng.normal(0.0, config.peak_shift_std_v)
@@ -99,10 +191,15 @@ def _simulate_single_cv_curve(
         * config.sensitivity_a_per_uM
         * electrode_factor
         * batch_factor
+        * modification_factor
+        * faradaic_scale
     )
-    faradaic_fwd = peak_amp * np.exp(
-        -0.5 * ((v_fwd - peak_center) / config.peak_width_v) ** 2
+    sigma_fwd = np.where(
+        v_fwd > peak_center,
+        config.peak_width_v * (1.0 + config.peak_asymmetry),
+        config.peak_width_v,
     )
+    faradaic_fwd = peak_amp * np.exp(-0.5 * ((v_fwd - peak_center) / sigma_fwd) ** 2)
     # Mild residual tail on early reverse scan near v_max.
     faradaic_rev = 0.1 * peak_amp * np.exp(
         -0.5 * ((v_rev - peak_center) / (1.5 * config.peak_width_v)) ** 2
@@ -110,6 +207,14 @@ def _simulate_single_cv_curve(
     faradaic = np.concatenate([faradaic_fwd, faradaic_rev])
 
     noise = rng.normal(0.0, config.noise_std_a, size=potential_v.shape)
+    if config.noise_correlation > 0.0 and config.noise_std_a > 0.0:
+        rho = config.noise_correlation
+        scale = float(np.sqrt(1.0 - rho * rho))
+        corr_noise = np.empty_like(noise)
+        corr_noise[0] = noise[0]
+        for idx in range(1, noise.shape[0]):
+            corr_noise[idx] = rho * corr_noise[idx - 1] + scale * noise[idx]
+        noise = corr_noise
     current_a = capacitive + baseline + faradaic + noise
     return potential_v, current_a
 
@@ -139,6 +244,7 @@ def generate_synthetic_cv_dataset(
 
     frames: list[pd.DataFrame] = []
     curve_counter = 0
+    scan_rates = cfg.scan_rates_v_s if cfg.scan_rates_v_s else (cfg.scan_rate_v_s,)
 
     for elec_idx in range(cfg.n_electrodes):
         electrode_id = f"SYNTH_ELEC_{elec_idx + 1:02d}"
@@ -148,39 +254,55 @@ def generate_synthetic_cv_dataset(
         )
         batch_factor = batch_factors[batch_id]
 
-        for conc in cfg.concentrations_uM:
-            for rep in range(cfg.replicates_per_concentration):
-                curve_counter += 1
-                curve_id = f"SYNTH_CV_{curve_counter:04d}_R{rep + 1}"
-                potential_v, current_a = _simulate_single_cv_curve(
-                    rng=rng,
-                    config=cfg,
-                    concentration_uM=float(conc),
-                    electrode_factor=electrode_factor,
-                    batch_factor=batch_factor,
-                )
-                n_pts = len(potential_v)
-                sweep_direction = np.concatenate(
-                    [
-                        np.full(cfg.n_points_per_half, "forward"),
-                        np.full(cfg.n_points_per_half, "reverse"),
-                    ]
-                )
-                curve_df = pd.DataFrame(
-                    {
-                        "curve_id": np.full(n_pts, curve_id),
-                        "point_index": np.arange(n_pts, dtype=int),
-                        "sweep_direction": sweep_direction,
-                        "potential_v": potential_v,
-                        "current_a": current_a,
-                        "concentration_uM": np.full(n_pts, float(conc)),
-                        "electrode_id": np.full(n_pts, electrode_id),
-                        "batch_id": np.full(n_pts, batch_id),
-                        "scan_rate_v_s": np.full(n_pts, cfg.scan_rate_v_s),
-                        "data_origin": np.full(n_pts, SYNTHETIC_ORIGIN_LABEL),
-                    }
-                )
-                frames.append(curve_df)
+        for mod_idx in range(cfg.n_modifications_per_electrode):
+            modification_id = f"{electrode_id}_MOD_{mod_idx + 1:02d}"
+            mod_factor = (
+                float(max(0.4, rng.normal(1.0, cfg.modification_sensitivity_std)))
+                if cfg.n_modifications_per_electrode > 1
+                else 1.0
+            )
+
+            for sr in scan_rates:
+                for conc in cfg.concentrations_uM:
+                    for rep in range(cfg.replicates_per_concentration):
+                        curve_counter += 1
+                        rep_id = f"R{rep + 1}"
+                        curve_id = f"SYNTH_CV_{curve_counter:04d}_{rep_id}"
+                        potential_v, current_a = _simulate_single_cv_curve(
+                            rng=rng,
+                            config=cfg,
+                            concentration_uM=float(conc),
+                            electrode_factor=electrode_factor,
+                            batch_factor=batch_factor,
+                            modification_factor=mod_factor,
+                            scan_rate_v_s=float(sr),
+                        )
+                        n_pts = len(potential_v)
+                        sweep_direction = np.concatenate(
+                            [
+                                np.full(cfg.n_points_per_half, "forward"),
+                                np.full(cfg.n_points_per_half, "reverse"),
+                            ]
+                        )
+                        curve_df = pd.DataFrame(
+                            {
+                                "curve_id": np.full(n_pts, curve_id),
+                                "point_index": np.arange(n_pts, dtype=int),
+                                "sweep_direction": sweep_direction,
+                                "potential_v": potential_v,
+                                "current_a": current_a,
+                                "concentration_uM": np.full(n_pts, float(conc)),
+                                "electrode_id": np.full(n_pts, electrode_id),
+                                "modification_id": np.full(n_pts, modification_id),
+                                "batch_id": np.full(n_pts, batch_id),
+                                "replicate_id": np.full(n_pts, rep_id),
+                                "is_blank": np.full(n_pts, bool(float(conc) == 0.0)),
+                                "cycle_number": np.full(n_pts, 1, dtype=int),
+                                "scan_rate_v_s": np.full(n_pts, float(sr)),
+                                "data_origin": np.full(n_pts, SYNTHETIC_ORIGIN_LABEL),
+                            }
+                        )
+                        frames.append(curve_df)
 
     dataset = pd.concat(frames, ignore_index=True)
     return validate_cv_dataframe(dataset, min_points_per_curve=10)

@@ -6,11 +6,16 @@ import pytest
 from nitrit.io import SYNTHETIC_ORIGIN_LABEL
 from nitrit.models import (
     ModelName,
+    filter_by_scan_rate,
     fit_with_group_tuning,
     get_model_spec,
     run_group_cv_experiment,
 )
-from nitrit.synth import SyntheticCVConfig, generate_synthetic_cv_dataset
+from nitrit.synth import (
+    SyntheticCVConfig,
+    brin_like_stress_test_config,
+    generate_synthetic_cv_dataset,
+)
 
 
 @pytest.mark.parametrize(
@@ -82,3 +87,47 @@ def test_fit_with_group_tuning_returns_best_estimator() -> None:
     preds = fitted.predict(X)
     assert preds.shape == (12,)
     assert "regressor__C" in best_params
+
+
+def test_fixed_scan_rate_and_multi_scan_rate_with_modification_logo() -> None:
+    cfg = brin_like_stress_test_config(random_seed=21)
+    df = generate_synthetic_cv_dataset(cfg)
+
+    filtered = filter_by_scan_rate(df, 0.05)
+    assert set(filtered["scan_rate_v_s"].unique()) == {0.05}
+
+    res_fixed = run_group_cv_experiment(
+        df,
+        model_name="baseline_single_peak",
+        group_column="modification_id",
+        strategy="leave_one_group_out",
+        nested_cv=False,
+        n_points=40,
+        scan_rate_filter_v_s=0.05,
+    )
+    assert res_fixed.resolved_outer_strategy == "leave_one_group_out"
+    assert res_fixed.n_folds == 6
+    assert res_fixed.feature_names == ["peak_current_a"]
+
+    res_multi = run_group_cv_experiment(
+        df,
+        model_name="linear_regression_multifeature",
+        group_column="modification_id",
+        strategy="leave_one_group_out",
+        nested_cv=True,
+        inner_strategy="group_kfold",
+        inner_n_splits=3,
+        feature_representation="peak",
+        n_points=40,
+        include_scan_rate_feature=True,
+    )
+    assert res_multi.n_folds == 6
+    assert "scan_rate_v_s" in res_multi.feature_names
+
+    with pytest.raises(ValueError, match="baseline_single_peak cannot include"):
+        run_group_cv_experiment(
+            df,
+            model_name="baseline_single_peak",
+            group_column="modification_id",
+            include_scan_rate_feature=True,
+        )
